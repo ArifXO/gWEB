@@ -95,7 +95,8 @@ export function ExerciseBlock({ entry, index, count, workoutId, startedAt, onCha
     const done = !s.done
     // carry the numbers forward to the next untouched sets of the same kind, so the common case is one tap per set
     const sets = entry.sets.map((x, j) =>
-      j === i ? { ...s, done } : done && j > i && !x.done && !!x.warm === !!s.warm ? { ...x, w: s.w, r: x.r || s.r } : x,
+      // (warm-ups ramp up, so they keep their own weights)
+      j === i ? { ...s, done } : done && !s.warm && j > i && !x.done && !x.warm ? { ...x, w: s.w, r: x.r || s.r } : x,
     )
     setJustDone(done ? i : null)
     onChange({ ...entry, sets })
