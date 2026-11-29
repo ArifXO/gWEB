@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { CATALOGUE } from './catalogue'
 import { importCSV, exportCSV, parseCSV, parseDate } from './csv'
 import { groupRuns, nextRoutine, normalizeGroups, rotation, routineFromWorkout } from './session'
-import { bests, modeFor, setVolume, workoutVolume } from './training'
+import { bests, modeFor, plural, setVolume, workoutVolume } from './training'
+import { LISTED } from './catalogue'
 import type { Routine, Workout } from './types'
 
 const R = (id: string, order: number): Routine => ({ id, name: id, order, items: [], updatedAt: 1 })
@@ -122,5 +123,28 @@ describe('csv', () => {
     expect(out).toHaveLength(3)
     expect(out[1]).toBe('2024-01-02,09:05,"Push, heavy",Bench,W,yes,60,8,,,,,')
     expect(out[2]).toBe('2024-01-02,09:05,"Push, heavy",Bench,1,,80,5,,,,,')
+  })
+})
+
+describe('how exercises are counted', () => {
+  const by = (name: string) => CATALOGUE.find((e) => e.name === name)!
+  it('crunches are reps, not cardio', () => {
+    for (const n of ['Crunch', 'Cable Crunch', 'Reverse Crunch', 'Air Bike']) expect(modeFor(by(n)), n).toBe('reps')
+  })
+  it('hanging moves and hang cleans are reps, holds are time', () => {
+    for (const n of ['Hanging Leg Raise', 'Hanging Knee Raise', 'Hang Clean']) expect(modeFor(by(n)), n).toBe('reps')
+    for (const n of ['Plank', 'Dead Hang', "Farmer's Carry"]) expect(modeFor(by(n)), n).toBe('time')
+  })
+  it('the list has no duplicate names', () => {
+    const key = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '').replace(/s$/, '')
+    const seen = new Set<string>()
+    for (const e of LISTED) {
+      expect(seen.has(key(e.name)), e.name).toBe(false)
+      seen.add(key(e.name))
+    }
+  })
+  it('plural', () => {
+    expect(plural(1, 'workout')).toBe('1 workout')
+    expect(plural(2, 'workout')).toBe('2 workouts')
   })
 })

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { EQUIPMENT, MUSCLES, slug, type Equipment, type Muscle } from '../lib/catalogue'
 import { useExercises } from '../lib/exercises'
 import { useStore } from '../lib/store'
@@ -16,6 +16,13 @@ export function ExercisePicker({ open, onClose, onPick, multi = true, title, ini
   const [limit, setLimit] = useState(60)
   const [picked, setPicked] = useState<string[]>([])
   const [creating, setCreating] = useState(false)
+  const chips = useRef<HTMLDivElement>(null)
+  // Show the picked muscle, even when it's far along the row (e.g. swapping a calf exercise).
+  useEffect(() => {
+    if (!open) return
+    const t = setTimeout(() => chips.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.scrollIntoView({ inline: 'center', block: 'nearest' }), 60)
+    return () => clearTimeout(t)
+  }, [open, muscle, creating])
 
   const list = useMemo(() => {
     const words = q.toLowerCase().split(/\s+/).filter(Boolean)
@@ -54,17 +61,19 @@ export function ExercisePicker({ open, onClose, onPick, multi = true, title, ini
         />
       ) : (
         <div className="flex h-full flex-col">
-          <label className="flex h-11 items-center gap-2 rounded-xl bg-raised px-3 text-mute">
+          <div className="sticky top-0 z-10 -mx-5 shrink-0 bg-surface px-5 pb-1">
+          <label className="flex h-11 shrink-0 items-center gap-2 rounded-xl bg-raised px-3 text-mute">
             <ISearch size={18} />
             <input value={q} onChange={(e) => (setQ(e.target.value), setLimit(60))} placeholder={`Search ${all.length} exercises`} className="h-full flex-1 bg-transparent text-[16px] text-ink outline-none placeholder:text-faint" />
           </label>
-          <div className="no-scrollbar -mx-5 mt-3 flex gap-2 overflow-x-auto px-5">
+          <div ref={chips} className="no-scrollbar -mx-5 mt-3 flex shrink-0 gap-2 overflow-x-auto px-5">
             <Chip active={!muscle} onClick={() => setMuscle(null)}>All</Chip>
             {MUSCLES.map((m) => (
               <Chip key={m} active={muscle === m} onClick={() => (setMuscle(muscle === m ? null : m), setLimit(60))}>{m}</Chip>
             ))}
           </div>
-          <ul className="mt-2 flex-1">
+          </div>
+          <ul className="mt-2 flex-1 shrink-0">
             {shown.map((e) => {
               const on = picked.includes(e.id)
               return (

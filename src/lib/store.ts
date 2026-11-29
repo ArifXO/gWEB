@@ -34,6 +34,8 @@ interface Actions {
   deleteWorkout: (id: string) => void
   saveExercise: (e: Omit<CustomExercise, 'updatedAt'>) => void
   setSettings: (p: Partial<Omit<Settings, keyof Meta>>) => void
+  /** Switches kg/lb and converts every saved weight (and km/mi distance) so the numbers stay true. */
+  setUnit: (unit: Settings['unit']) => void
   logWeight: (date: string, w: number) => void
   deleteWeight: (date: string) => void
   savePhoto: (p: Omit<Photo, 'updatedAt'>) => void
@@ -62,6 +64,9 @@ const empty = (): Data => ({
   dirty: {},
   lastPull: null,
 })
+
+const KG_LB = 2.20462
+const KM_MI = 1.609344
 
 const collFor = { routine: 'routines', workout: 'workouts', exercise: 'exercises', weight: 'weights', photo: 'photos' } as const
 
@@ -107,6 +112,38 @@ export const useStore = create<Data & Actions>()(
         set((s) => {
           const t = stamp()
           return { settings: { ...s.settings, ...p, updatedAt: t }, dirty: { ...s.dirty, 'settings:settings': t } }
+        }),
+      setUnit: (unit) =>
+        set((s) => {
+          if (s.settings.unit === unit) return {}
+          const f = unit === 'lb' ? KG_LB : 1 / KG_LB
+          const fd = unit === 'lb' ? 1 / KM_MI : KM_MI
+          const r1 = (n: number) => Math.round(n * f * 10) / 10
+          const r2 = (n: number) => Math.round(n * fd * 100) / 100
+          const t = stamp()
+          const dirty: Record<string, number> = { ...s.dirty, 'settings:settings': t }
+          const conv = (w: Workout): Workout => ({ ...w, entries: w.entries.map((e) => ({ ...e, sets: e.sets.map((x) => ({ ...x, w: r1(x.w), ...(x.d ? { d: r2(x.d) } : {}) })) })) })
+          const workouts = Object.fromEntries(
+            Object.values(s.workouts).map((w) => {
+              if (w.deleted) return [w.id, w]
+              dirty[`workout:${w.id}`] = t
+              return [w.id, { ...conv(w), updatedAt: t }]
+            }),
+          )
+          const weights = Object.fromEntries(
+            Object.values(s.weights).map((x) => {
+              if (x.deleted) return [x.id, x]
+              dirty[`weight:${x.id}`] = t
+              return [x.id, { ...x, w: r1(x.w), updatedAt: t }]
+            }),
+          )
+          return {
+            workouts,
+            weights,
+            active: s.active ? conv(s.active) : null,
+            settings: { ...s.settings, unit, goalWeight: s.settings.goalWeight ? r1(s.settings.goalWeight) : undefined, updatedAt: t },
+            dirty,
+          }
         }),
       logWeight: (date, w) =>
         set((s) => {

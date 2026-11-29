@@ -21,6 +21,8 @@ export interface Exercise {
   secondary?: Muscle[]
   level?: 'beginner' | 'intermediate' | 'expert'
   pattern?: Pattern
+  /** Kept so old workouts still find it, but left out of the list (a duplicate or a sports drill). */
+  hidden?: boolean
 }
 
 const raw: [string, Muscle, Equipment][] = [
@@ -175,6 +177,8 @@ const curated: Exercise[] = raw.map(([name, muscle, equipment]) => {
 const more: Exercise[] = (library.more as Exercise[]).map((e) => ({ ...e, bodyweight: e.equipment === 'Bodyweight' || undefined }))
 
 export const CATALOGUE: Exercise[] = [...curated, ...more]
+/** What the picker lists: everything except hidden duplicates. */
+export const LISTED: Exercise[] = CATALOGUE.filter((e) => !e.hidden)
 export const POPULAR = new Set(curated.map((e) => e.id))
 
 export const MUSCLES: Muscle[] = ['Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps', 'Forearms', 'Quads', 'Hamstrings', 'Glutes', 'Calves', 'Core', 'Full body', 'Cardio']

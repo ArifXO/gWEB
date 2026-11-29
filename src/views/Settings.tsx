@@ -1,10 +1,11 @@
 import { useRef, useState } from 'react'
+import { DATE_LOCALE } from '../lib/dates'
 import { Button, Card, Header, NumberField, Sheet, useToast } from '../components/ui'
 import { Toggle } from '../components/ExerciseBlock'
 import { askNotify, beep, flash, notifySupported, unlockAudio } from '../lib/alerts'
 import { download, exportCSV, importCSV, type ImportResult } from '../lib/csv'
 import { useExercises } from '../lib/exercises'
-import { finished } from '../lib/training'
+import { finished, plural } from '../lib/training'
 import { signOut } from '../lib/auth'
 import { downloadBackup, importFile } from '../lib/backup'
 import { useStore } from '../lib/store'
@@ -15,6 +16,7 @@ import type { Session } from '@supabase/supabase-js'
 export default function Settings({ session }: { session: Session | null }) {
   const settings = useStore((s) => s.settings)
   const set = useStore((s) => s.setSettings)
+  const setUnit = useStore((s) => s.setUnit)
   const pending = useStore((s) => Object.keys(s.dirty).length)
   const sync = useSync()
   const file = useRef<HTMLInputElement>(null)
@@ -27,9 +29,9 @@ export default function Settings({ session }: { session: Session | null }) {
   const status =
     sync.status === 'local' ? 'Saved on this device only'
     : sync.status === 'syncing' ? 'Syncing…'
-    : sync.status === 'offline' ? `Offline. ${pending} changes will sync when you're back online.`
+    : sync.status === 'offline' ? `Offline. ${plural(pending, 'change')} will sync when you're back online.`
     : sync.status === 'error' ? `Couldn't sync: ${sync.error}`
-    : pending ? `${pending} changes waiting to sync`
+    : pending ? `${plural(pending, 'change')} waiting to sync`
     : sync.at ? `Synced ${new Date(sync.at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}` : 'Up to date'
 
   return (
@@ -56,7 +58,7 @@ export default function Settings({ session }: { session: Session | null }) {
         <Section title="Units">
           <div className="grid grid-cols-2 gap-2">
             {(['kg', 'lb'] as const).map((u) => (
-              <button key={u} aria-pressed={settings.unit === u} onClick={() => set({ unit: u })} className={`h-12 rounded-xl text-[15px] font-medium ${settings.unit === u ? 'bg-ink text-bg' : 'bg-raised text-mute'}`}>
+              <button key={u} aria-pressed={settings.unit === u} onClick={() => { if (settings.unit === u) return; setUnit(u); show(`Weights now in ${u}. Your history was converted too.`) }} className={`h-12 rounded-xl text-[15px] font-medium ${settings.unit === u ? 'bg-ink text-bg' : 'bg-raised text-mute'}`}>
                 {u === 'kg' ? 'Kilograms (kg)' : 'Pounds (lb)'}
               </button>
             ))}
@@ -155,8 +157,8 @@ export default function Settings({ session }: { session: Session | null }) {
               Found <span className="num font-semibold">{preview.workouts.length}</span> workouts
               {preview.workouts.length > 0 && (
                 <span className="text-mute">
-                  {' '}from {new Date(Math.min(...preview.workouts.map((w) => w.startedAt))).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })} to{' '}
-                  {new Date(Math.max(...preview.workouts.map((w) => w.startedAt))).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })}
+                  {' '}from {new Date(Math.min(...preview.workouts.map((w) => w.startedAt))).toLocaleDateString(DATE_LOCALE, { month: 'short', year: 'numeric' })} to{' '}
+                  {new Date(Math.max(...preview.workouts.map((w) => w.startedAt))).toLocaleDateString(DATE_LOCALE, { month: 'short', year: 'numeric' })}
                 </span>
               )}
               .
@@ -180,7 +182,7 @@ export default function Settings({ session }: { session: Session | null }) {
                   const st = useStore.getState()
                   for (const e of preview.newExercises) if (!st.exercises[e.id]) st.saveExercise(e)
                   for (const w of preview.workouts) st.saveWorkout(w)
-                  show(`Imported ${preview.workouts.length} workouts`)
+                  show(`Imported ${plural(preview.workouts.length, 'workout')}`)
                   setPreview(null)
                 }}
               >

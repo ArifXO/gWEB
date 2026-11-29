@@ -113,3 +113,8 @@ button.w-full:not(:disabled):active, button.flex-1:not(:disabled):active, a.bloc
 .swipe-row.settle { transition: transform .28s var(--ease-out); }
 @keyframes slide-in { from { opacity: 0; transform: translateY(-6px) } to { opacity: 1; transform: none } }
 .slide-in { animation: slide-in .26s var(--ease-out); }
+
+/* Left/right reps on the narrowest phones: three fields don't fit with − and +, so they're typed instead. */
+@media (max-width: 349px) {
+  .tight-step { display: none; }
+}

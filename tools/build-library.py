@@ -12,7 +12,7 @@ norm = lambda s: re.sub(r'[^a-z0-9]', '', s.lower().replace('dumbbell','db').rep
 def pattern(name, prim, cat, force):
     n = name.lower()
     rules = [
-        ('run', r'treadmill|jog|run|sprint|elliptical|stair|bike|bicycl|cycling|rowing machine|rope jump|jump rope|skipping'),
+        ('run', r'treadmill|jog|\brun|sprint|elliptical|stair|bike|bicycl|cycling|rowing machine|rope jump|jump rope|skipping'),
         ('jump', r'jump|hop|bound|box |burpee|skater'),
         ('plank', r'plank|hollow|bridge hold|l-sit|hang$|dead hang'),
         ('legraise', r'leg raise|knee raise|toes to bar|knee tuck|flutter|scissor'),

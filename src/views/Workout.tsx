@@ -101,10 +101,15 @@ export default function Workout() {
                   update(a)
                 }}
                 onSwap={(id, toBackup) => {
-                  const work = e.sets.filter((s) => !s.warm)
-                  const n = makeEntry(get(id), { sets: work.length || 3, reps: e.targetReps ?? work[0]?.r ?? 10, rest: e.rest, warmups: e.sets.length - work.length, group: e.group })
+                  const ticked = e.sets.filter((s) => s.done)
+                  // Sets you've already ticked stay with the exercise you did them on; the new one gets the rest.
+                  const left = ticked.length ? e.sets.filter((s) => !s.done && !s.warm) : e.sets.filter((s) => !s.warm)
+                  const warmups = ticked.length ? 0 : e.sets.length - left.length
+                  const n = makeEntry(get(id), { sets: left.length || (ticked.length ? 1 : 3), reps: e.targetReps ?? left[0]?.r ?? e.sets[0]?.r ?? 10, rest: e.rest, warmups, group: e.group })
                   // Swapping to the backup keeps the planned exercise as the way back.
-                  update(active.entries.map((x, j) => (j === i ? { ...n, targetReps: e.targetReps, backup: toBackup ? e.exerciseId : e.backup } : x)))
+                  const swapped = { ...n, targetReps: e.targetReps, backup: toBackup ? e.exerciseId : e.backup }
+                  update(active.entries.flatMap((x, j) => (j !== i ? [x] : ticked.length ? [{ ...x, sets: ticked, backup: undefined, group: undefined }, swapped] : [swapped])))
+                  if (ticked.length) show(`Kept your ${ticked.length} ticked ${ticked.length === 1 ? 'set' : 'sets'} of ${get(e.exerciseId).name}`)
                 }}
                 onSetDone={(secs) => {
                   unlockAudio()
