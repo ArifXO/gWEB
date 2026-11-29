@@ -154,7 +154,7 @@ function RestBar() {
   }, [end, left, stop])
   if (!end || left <= 0) return null
   return (
-    <div className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 backdrop-blur">
+    <div className="bar-up pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 backdrop-blur">
       <div className="h-[3px] bg-line/50">
         <div className="h-full bg-accent transition-[width] duration-200" style={{ width: `${(left / total) * 100}%` }} />
       </div>

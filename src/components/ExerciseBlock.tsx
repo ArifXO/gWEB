@@ -33,6 +33,7 @@ export function ExerciseBlock({ entry, index, count, workoutId, startedAt, onCha
   const [menu, setMenu] = useState(false)
   const [info, setInfo] = useState(false)
   const [swap, setSwap] = useState(false)
+  const [justDone, setJustDone] = useState<number | null>(null)
   const step = stepFor(unit, ex)
 
   const hist = useMemo(() => finished(workouts), [workouts])
@@ -51,6 +52,7 @@ export function ExerciseBlock({ entry, index, count, workoutId, startedAt, onCha
     const done = !s.done
     // carry the numbers forward to the next untouched sets, so the common case is one tap per set
     const sets = entry.sets.map((x, j) => (j === i ? { ...x, done } : done && j > i && !x.done ? { ...x, w: s.w, r: x.r || s.r } : x))
+    setJustDone(done ? i : null)
     onChange({ ...entry, sets })
     if (done) {
       navigator.vibrate?.(15)
@@ -66,7 +68,7 @@ export function ExerciseBlock({ entry, index, count, workoutId, startedAt, onCha
       <div className="flex items-start gap-3 px-4 pt-4">
         <button className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => setInfo(true)} aria-label={`How to do ${ex.name}`}>
           <span className="shrink-0 rounded-xl bg-raised/70">
-            <ExerciseAnim ex={ex} size={48} animate={false} />
+            <ExerciseAnim ex={ex} size={48} />
           </span>
           <span className="min-w-0">
             <span className={`block text-[18px] font-semibold leading-tight tracking-tight ${allDone ? 'text-mute' : ''}`}>{ex.name}</span>
@@ -102,7 +104,7 @@ export function ExerciseBlock({ entry, index, count, workoutId, startedAt, onCha
           const prs = s.done && !editing ? prsFor(s, prev) : []
           return (
             <li key={i}>
-              <div className={`grid grid-cols-[22px_1fr_1fr_44px] items-center gap-x-2 rounded-xl ${s.done && !editing ? 'bg-accent/[0.07]' : ''}`}>
+              <div className={`grid grid-cols-[22px_1fr_1fr_44px] items-center gap-x-2 rounded-xl transition-colors duration-300 ${s.done && !editing ? 'bg-accent/[0.07]' : ''} ${s.done && justDone === i ? 'row-done' : ''}`}>
                 <span className="num text-center text-[14px] text-mute">{i + 1}</span>
                 <NumberField compact label={`Set ${i + 1} weight`} value={s.w} step={step} onChange={(w) => setAt(i, { w })} dim={s.done && !editing} />
                 <NumberField compact label={`Set ${i + 1} reps`} value={s.r} step={1} onChange={(r) => setAt(i, { r: Math.round(r) })} dim={s.done && !editing} />
@@ -115,7 +117,7 @@ export function ExerciseBlock({ entry, index, count, workoutId, startedAt, onCha
                     aria-label={s.done ? `Undo set ${i + 1}` : `Done set ${i + 1}`}
                     aria-pressed={s.done}
                     onClick={() => toggle(i)}
-                    className={`grid size-11 place-items-center rounded-xl border transition ${s.done ? 'border-accent bg-accent text-accent-ink' : 'border-line text-faint active:bg-raised'}`}
+                    className={`grid size-11 place-items-center rounded-xl border ${s.done ? 'border-accent bg-accent text-accent-ink' : 'border-line text-faint active:bg-raised'} ${s.done && justDone === i ? 'tick-on' : ''}`}
                   >
                     <ICheck size={20} />
                   </button>

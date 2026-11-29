@@ -45,7 +45,34 @@ export function Button({ kind = 'secondary', className = '', children, ...p }: {
   )
 }
 
+/** Keeps something mounted for `ms` after it closes, so it can animate out. */
+function usePresence(open: boolean, ms: number) {
+  const [mounted, setMounted] = useState(open)
+  useEffect(() => {
+    if (open) {
+      setMounted(true)
+      return
+    }
+    const t = setTimeout(() => setMounted(false), ms)
+    return () => clearTimeout(t)
+  }, [open, ms])
+  return { mounted: open || mounted, closing: !open && mounted }
+}
+
+/** A bottom sheet: rises in, drops away when closed, and can be dragged down to dismiss. */
 export function Sheet({ open, onClose, title, children, full }: { open: boolean; onClose: () => void; title?: ReactNode; children: ReactNode; full?: boolean }) {
+  const { mounted, closing } = usePresence(open, 220)
+  const panel = useRef<HTMLDivElement>(null)
+  const body = useRef<HTMLDivElement>(null)
+  const drag = useRef<{ y0: number; dy: number; t0: number; on: boolean } | null>(null)
+  // Children stay as they were while the sheet animates out, so it doesn't empty itself on the way down.
+  const last = useRef(children)
+  const lastTitle = useRef(title)
+  if (open) {
+    last.current = children
+    lastTitle.current = title
+  }
+
   useEffect(() => {
     if (!open) return
     const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
@@ -56,18 +83,68 @@ export function Sheet({ open, onClose, title, children, full }: { open: boolean;
       document.body.style.overflow = ''
     }
   }, [open, onClose])
-  if (!open) return null
+
+  if (!mounted) return null
+
+  const el = () => panel.current!
+  const onDown = (e: React.PointerEvent) => {
+    if (closing || e.button > 0) return
+    // From inside the scrolling body, only start a drag when it's scrolled to the top.
+    if (body.current?.contains(e.target as Node) && body.current.scrollTop > 0) return
+    if ((e.target as HTMLElement).closest('input, textarea, select')) return
+    drag.current = { y0: e.clientY, dy: 0, t0: performance.now(), on: false }
+  }
+  const onMove = (e: React.PointerEvent) => {
+    const d = drag.current
+    if (!d) return
+    const dy = e.clientY - d.y0
+    if (!d.on) {
+      if (dy < 8) {
+        if (dy < -4) drag.current = null
+        return
+      }
+      d.on = true
+      el().setPointerCapture(e.pointerId)
+      el().classList.add('dragging')
+      el().classList.remove('settle')
+    }
+    d.dy = Math.max(0, dy)
+    el().style.transform = `translateY(${d.dy}px)`
+  }
+  const onUp = () => {
+    const d = drag.current
+    drag.current = null
+    if (!d?.on) return
+    const v = d.dy / Math.max(1, performance.now() - d.t0)
+    el().classList.remove('dragging')
+    if (d.dy > el().offsetHeight * 0.28 || v > 0.6) {
+      el().style.setProperty('--drag', `${d.dy}px`)
+      onClose()
+    } else {
+      el().classList.add('settle')
+      el().style.transform = ''
+    }
+  }
+
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center" role="dialog" aria-modal="true">
-      <div className="absolute inset-0 bg-black/60" onClick={onClose} />
-      <div className={`sheet-in pb-safe relative flex w-full max-w-[520px] flex-col rounded-t-3xl border-t border-line bg-surface ${full ? 'h-[92dvh]' : 'max-h-[88dvh]'}`}>
-        <div className="flex items-center gap-2 px-5 pt-4 pb-2">
-          <div className="flex-1 text-[17px] font-semibold">{title}</div>
+    <div className="fixed inset-0 z-50 flex items-end justify-center" role="dialog" aria-modal="true" style={closing ? { pointerEvents: 'none' } : undefined}>
+      <div className={`sheet-scrim absolute inset-0 bg-black/60 ${closing ? 'closing' : ''}`} onClick={onClose} />
+      <div
+        ref={panel}
+        onPointerDown={onDown}
+        onPointerMove={onMove}
+        onPointerUp={onUp}
+        onPointerCancel={onUp}
+        className={`sheet-panel pb-safe relative flex w-full max-w-[520px] flex-col rounded-t-3xl border-t border-line bg-surface shadow-[0_-12px_40px_rgba(0,0,0,.45)] ${full ? 'h-[92dvh]' : 'max-h-[88dvh]'} ${closing ? 'closing' : ''}`}
+      >
+        <div className="mx-auto mt-2 h-1 w-9 shrink-0 rounded-full bg-line" aria-hidden />
+        <div className="flex items-center gap-2 px-5 pt-2 pb-2">
+          <div className="flex-1 text-[17px] font-semibold">{lastTitle.current}</div>
           <button aria-label="Close" onClick={onClose} className="-mr-2 grid size-10 place-items-center rounded-full text-mute active:bg-raised">
             <IX />
           </button>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5">{children}</div>
+        <div ref={body} className="sheet-body min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5">{last.current}</div>
       </div>
     </div>
   )
@@ -83,6 +160,14 @@ export function NumberField({ value, onChange, step, min = 0, label, dim, compac
   const nudge = (d: number) => {
     setDraft(null)
     onChange(Math.max(min, round(value + d)))
+    // A small bump in the direction of the change, restarted on every tap.
+    const i = ref.current
+    if (i) {
+      i.style.setProperty('--bump', d > 0 ? '-3px' : '3px')
+      i.classList.remove('bump')
+      void i.offsetWidth
+      i.classList.add('bump')
+    }
   }
   const btn = compact ? 'w-8' : 'w-9'
   return (
@@ -148,7 +233,7 @@ export function useToast() {
   }, [msg])
   const node = msg ? (
     <div className="pointer-events-none fixed inset-x-0 bottom-24 z-[60] flex justify-center px-4">
-      <div className="sheet-in rounded-full border border-line bg-raised px-4 py-2 text-[14px] shadow-lg">{msg}</div>
+      <div className="pop-in rounded-full border border-line bg-raised px-4 py-2 text-[14px] shadow-lg">{msg}</div>
     </div>
   ) : null
   return [node, setMsg] as const

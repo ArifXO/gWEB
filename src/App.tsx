@@ -31,6 +31,7 @@ export default function App() {
 
   return (
     <div className="min-h-full">
+      <div key={loc.pathname.split('/').slice(0, 3).join('/')} className="screen-fade min-h-full">
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/plan" element={<Plan />} />
@@ -42,6 +43,7 @@ export default function App() {
         <Route path="/settings" element={<Settings session={session} />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      </div>
       {!hideTabs && <TabBar />}
     </div>
   )

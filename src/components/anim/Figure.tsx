@@ -127,23 +127,69 @@ export function Scene({ p, size, label }: { p: Pose; size: number; label: string
   )
 }
 
-/** Plays a clip on a loop (or shows its still frame), honouring reduced motion. */
-export function ClipPlayer({ clip, size = 160, animate = true, label = 'How the movement looks' }: { clip: Clip; size?: number; animate?: boolean; label?: string }) {
+/**
+ * Plays a clip on a loop, only while it is on screen.
+ * Small thumbnails (`thumb`) run at a lower frame rate and stay still when the phone asks for reduced motion.
+ * The big how-to demo always plays, since it is the instructions rather than decoration; tap it to pause.
+ */
+export function ClipPlayer({ clip, size = 160, animate = true, thumb = false, label = 'How the movement looks' }: { clip: Clip; size?: number; animate?: boolean; thumb?: boolean; label?: string }) {
   const [ms, setMs] = useState(clip.still)
+  const [paused, setPaused] = useState(false)
+  const [visible, setVisible] = useState(false)
+  const box = useRef<HTMLSpanElement>(null)
   const raf = useRef(0)
+  const at = useRef(0) // playback position, kept across pauses
+
   useEffect(() => {
-    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    if (!animate || reduce) {
-      setMs(clip.still)
+    const el = box.current
+    if (!el || typeof IntersectionObserver === 'undefined') return setVisible(true)
+    const io = new IntersectionObserver(([e]) => setVisible(e.isIntersecting), { rootMargin: '80px' })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [])
+
+  useEffect(() => {
+    const reduce = thumb && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    if (!animate || reduce || paused || !visible) {
+      if (!animate || reduce) setMs(clip.still)
       return
     }
-    const start = performance.now()
+    const every = thumb ? 1000 / 30 : 0
+    let prev = performance.now()
+    let shown = 0
     const tick = (now: number) => {
-      setMs(now - start)
+      at.current += Math.min(100, now - prev)
+      prev = now
+      if (now - shown >= every) {
+        shown = now
+        setMs(at.current)
+      }
       raf.current = requestAnimationFrame(tick)
     }
     raf.current = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf.current)
-  }, [clip, animate])
-  return <Scene p={clip.pose(ms)} size={size} label={label} />
+  }, [clip, animate, thumb, paused, visible])
+
+  const scene = <Scene p={clip.pose(ms)} size={size} label={label} />
+  if (thumb || !animate) return <span ref={box} style={{ display: 'inline-block', lineHeight: 0 }}>{scene}</span>
+  return (
+    <span
+      ref={box}
+      role="button"
+      tabIndex={0}
+      aria-label={paused ? 'Play the movement' : 'Pause the movement'}
+      aria-pressed={paused}
+      onClick={() => setPaused((p) => !p)}
+      onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), setPaused((p) => !p))}
+      className="relative"
+      style={{ display: 'inline-block', lineHeight: 0, cursor: 'pointer' }}
+    >
+      {scene}
+      {paused && (
+        <span className="pop-in absolute bottom-1 left-1 grid size-7 place-items-center rounded-full bg-black/50 text-ink" aria-hidden>
+          <svg width="12" height="12" viewBox="0 0 12 12"><path d="M3 1.5v9l7.5-4.5z" fill="currentColor" /></svg>
+        </span>
+      )}
+    </span>
+  )
 }

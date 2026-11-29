@@ -155,5 +155,5 @@ function CreateExercise({ initialName, onCreate, onCancel }: { initialName: stri
 function MiniMove({ id }: { id: string }) {
   const { get } = useExercises()
   const e = get(id)
-  return <ExerciseAnim ex={e} size={40} animate={false} />
+  return <ExerciseAnim ex={e} size={40} />
 }

@@ -167,7 +167,7 @@ export function WorkoutDetail() {
             ))}
             <Button onClick={() => setPicker(true)}><IPlus size={18} /> Add exercise</Button>
             <button className="mt-2 h-12 text-[14px] text-[#ff6b6b]" onClick={() => setConfirm(true)}>Delete workout</button>
-            <div className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg/95 backdrop-blur">
+            <div className="bar-up pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-line bg-bg/95 backdrop-blur">
               <div className="mx-auto flex max-w-[560px] gap-2 px-4 py-3">
                 <Button className="flex-1" onClick={() => setEdit(null)}>Cancel</Button>
                 <Button
