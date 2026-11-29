@@ -11,6 +11,11 @@ export default function Auth() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [info, setInfo] = useState<string | null>(null)
+  const go = (m: Mode) => {
+    setMode(m)
+    setError(null)
+    setInfo(null)
+  }
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -85,11 +90,11 @@ export default function Auth() {
       <div className="mt-6 flex flex-col items-center gap-1 text-[14px]">
         {mode === 'in' ? (
           <>
-            <button className="h-10 text-mute" onClick={() => setMode('up')}>New here? <span className="text-ink">Create an account</span></button>
-            <button className="h-10 text-faint" onClick={() => setMode('reset')}>Forgot password?</button>
+            <button className="h-10 text-mute" onClick={() => go('up')}>New here? <span className="text-ink">Create an account</span></button>
+            <button className="h-10 text-faint" onClick={() => go('reset')}>Forgot password?</button>
           </>
         ) : (
-          <button className="h-10 text-mute" onClick={() => setMode('in')}>Have an account? <span className="text-ink">Sign in</span></button>
+          <button className="h-10 text-mute" onClick={() => go('in')}>Have an account? <span className="text-ink">Sign in</span></button>
         )}
       </div>
     </div>

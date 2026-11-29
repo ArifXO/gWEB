@@ -9,10 +9,10 @@ import { muscleLoad } from '../lib/muscles'
 import { after, nextRoutine, rotation, startWorkout } from '../lib/session'
 import { routineMinutes } from './Plan'
 import { useStore } from '../lib/store'
-import { doneSets, finished, fmtBig, fmtDuration, weekStart, weekday, workoutVolume } from '../lib/training'
+import { doneSets, finished, fmtBig, fmtDuration, weekStart, weekday, workoutVolume, plural, fmtLength } from '../lib/training'
 import { useToast } from '../components/ui'
 import type { Routine } from '../lib/types'
-import { relDay } from '../lib/dates'
+import { relDay, DATE_LOCALE } from '../lib/dates'
 
 const DAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
 
@@ -63,7 +63,7 @@ export default function Home() {
       <header className="flex items-start justify-between pt-5">
         <div>
           <div className="text-[13px] font-medium uppercase tracking-[0.08em] text-mute">
-            {new Date(now).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}
+            {new Date(now).toLocaleDateString(DATE_LOCALE, { weekday: 'long', day: 'numeric', month: 'long' })}
           </div>
           <h1 className="mt-1 text-[28px] font-semibold tracking-tight">{greeting(now)}</h1>
         </div>
@@ -80,7 +80,7 @@ export default function Home() {
           </span>
           <span className="flex-1">
             <span className="block font-semibold">{active.name} in progress</span>
-            <span className="num text-[13px] opacity-80">{fmtDuration(Date.now() - active.startedAt)} · {doneSets(active)} sets done</span>
+            <span className="num text-[13px] opacity-80">{fmtDuration(Date.now() - active.startedAt)} · {plural(doneSets(active), 'set')} done</span>
           </span>
           <span className="font-semibold">Resume</span>
         </button>
@@ -155,7 +155,7 @@ export default function Home() {
               <div className="min-w-0 flex-1">
                 <div className="truncate text-[16px] font-medium">{last.name}</div>
                 <div className="mt-0.5 text-[13px] text-mute">
-                  {relDay(last.startedAt, now)} · <span className="num">{fmtDuration((last.finishedAt ?? last.startedAt) - last.startedAt)}</span> ·{' '}
+                  {relDay(last.startedAt, now)} · <span className="num">{fmtLength((last.finishedAt ?? last.startedAt) - last.startedAt)}</span> ·{' '}
                   <span className="num">{fmtBig(workoutVolume(last))}</span> {unit} lifted
                 </div>
               </div>
@@ -171,7 +171,7 @@ export default function Home() {
             <button key={r.id} onClick={() => (setChoose(false), start(r))} className="flex items-center gap-3 border-b border-line/50 py-3.5 text-left">
               <div className="flex-1">
                 <div className="text-[16px]">{r.name}</div>
-                <div className="text-[13px] text-mute">{r.items.length} exercises</div>
+                <div className="text-[13px] text-mute">{plural(r.items.length, 'exercise')}</div>
               </div>
               <IPlay size={18} className="text-accent" />
             </button>
@@ -202,7 +202,7 @@ function TodayCard({ routine, onStart }: { routine: Routine; onStart: () => void
           <div className="text-[13px] font-medium uppercase tracking-[0.08em] text-accent">Up next</div>
           <div className="mt-1.5 text-[26px] font-semibold leading-tight tracking-tight">{routine.name}</div>
           <div className="mt-1 text-[14px] text-mute">
-            {routine.items.length} exercises · {sets} sets{mins ? ` · about ${mins} min` : ''}
+            {plural(routine.items.length, 'exercise')} · {plural(sets, 'set')}{mins ? ` · about ${mins} min` : ''}
           </div>
           <ul className="mt-3 space-y-1 text-[14px] text-ink/85">
             {routine.items.slice(0, 4).map((it, i) => (

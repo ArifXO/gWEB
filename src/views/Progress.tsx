@@ -7,13 +7,13 @@ import { summarize } from '../components/ExerciseBlock'
 import { useExercises } from '../lib/exercises'
 import { muscleLoad } from '../lib/muscles'
 import { useStore } from '../lib/store'
-import { e1rm, finished, fmtBig, fmtNum, isWork, setVolume, weekStart, weeklyVolume } from '../lib/training'
+import { e1rm, finished, fmtBig, fmtNum, isWork, setVolume, weekStart, weeklyVolume, plural } from '../lib/training'
 import { addPhoto, removePhoto, retryUploads, usePhotoUrl } from '../lib/photos'
 import type { Photo } from '../lib/types'
 import type { SetLog, Workout } from '../lib/types'
 import { IPlus } from '../components/icons'
 import type { Exercise, Muscle } from '../lib/catalogue'
-import { relDay } from '../lib/dates'
+import { relDay, DATE_LOCALE, MONTHS } from '../lib/dates'
 
 export default function Progress() {
   const workouts = useStore((s) => s.workouts)
@@ -126,7 +126,7 @@ export default function Progress() {
               <div key={w.week} className="flex h-full flex-1 flex-col items-center justify-end gap-1.5">
                 <div className="num text-[10px] text-mute">{w.volume ? `${fmtNum(Math.round(w.volume / 100) / 10)}k` : ''}</div>
                 <div className={`w-full rounded-md ${i === weeks.length - 1 ? 'bg-accent' : 'bg-ink/25'}`} style={{ height: `${Math.max(w.volume ? 4 : 2, (w.volume / maxVol) * 100)}%` }} />
-                <div className="text-[10px] text-faint">{new Date(w.week).toLocaleDateString(undefined, { day: 'numeric', month: 'numeric' })}</div>
+                <div className="text-[10px] text-faint">{new Date(w.week).toLocaleDateString(DATE_LOCALE, { day: 'numeric', month: 'short' })}</div>
               </div>
             ))}
           </div>
@@ -243,13 +243,13 @@ function Calendar({ hist }: { hist: Workout[] }) {
     <Card className="p-4">
       <div className="flex items-baseline justify-between">
         <h2 className="text-[15px] font-semibold">Your year</h2>
-        <span className="text-[12px] text-mute">{days} days · {count} workouts</span>
+        <span className="text-[12px] text-mute">{days === count ? plural(count, 'workout') : `${plural(count, 'workout')} on ${plural(days, 'day')}`}</span>
       </div>
       <div ref={scroller} className="no-scrollbar -mx-1 mt-3 overflow-x-auto px-1">
-        <div className="flex w-max gap-[3px]" role="img" aria-label={`${count} workouts on ${days} days in the last year`}>
+        <div className="flex w-max gap-[3px]" role="img" aria-label={`${plural(count, 'workout')} on ${plural(days, 'day')} in the last year`}>
           {cols.map((col, i) => {
             const first = new Date(col[0].t)
-            const label = first.getDate() <= 7 ? first.toLocaleDateString(undefined, { month: 'short' }) : ''
+            const label = first.getDate() <= 7 ? MONTHS[first.getMonth()] : ''
             return (
               <div key={i} className="flex flex-col gap-[3px]">
                 <div className="h-3 text-[9px] leading-3 text-faint">{label}</div>
@@ -321,12 +321,12 @@ function BodyWeight() {
             <p className="mt-1 text-[14px] text-mute">Log your weight now and then to see the trend.</p>
           )}
         </div>
-        <Button className="min-h-10 shrink-0 px-3 text-[14px]" onClick={() => (setVal(last?.w ?? 70), setOpen('log'))}>
+        <Button className="min-h-10 shrink-0 px-3 text-[14px]" onClick={() => (setVal(last?.w ?? 0), setOpen('log'))}>
           <IPlus size={16} /> Log
         </Button>
       </div>
       {pts.length > 1 && <LineChart points={pts} unit={unit} label="Last 30 entries" goal={goal} />}
-      <button className="mt-3 flex h-10 w-full items-center justify-between rounded-xl bg-raised/60 px-3 text-left text-[14px] active:bg-raised" onClick={() => (setVal(goal ?? last?.w ?? 70), setOpen('goal'))}>
+      <button className="mt-3 flex h-10 w-full items-center justify-between rounded-xl bg-raised/60 px-3 text-left text-[14px] active:bg-raised" onClick={() => (setVal(goal ?? last?.w ?? 0), setOpen('goal'))}>
         {goal ? (
           <span>
             Goal <span className="num">{fmtNum(goal)} {unit}</span>
@@ -343,7 +343,7 @@ function BodyWeight() {
         <IChevronRight size={16} className="text-faint" />
       </button>
       <Sheet open={open === 'log'} onClose={() => setOpen(null)} title="Log body weight">
-        <p className="mb-3 text-[14px] text-mute">Today, {new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}. Logging again today replaces it.</p>
+        <p className="mb-3 text-[14px] text-mute">Today, {new Date().toLocaleDateString(DATE_LOCALE, { day: 'numeric', month: 'long' })}. Logging again today replaces it.</p>
         <NumberField label={`Body weight in ${unit}`} value={val} step={0.1} onChange={setVal} />
         <div className="mt-4 flex gap-2">
           {weights?.[dayKey()] && !weights[dayKey()].deleted && (
@@ -392,7 +392,7 @@ function Photos() {
           {list.map((p) => (
             <button key={p.id} onClick={() => setView(p)} className="w-[84px] shrink-0 text-left">
               <Thumb p={p} className="aspect-[3/4] w-full" />
-              <div className="mt-1 text-[11px] text-mute">{new Date(p.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: '2-digit' })}</div>
+              <div className="mt-1 text-[11px] text-mute">{new Date(p.at).toLocaleDateString(DATE_LOCALE, { day: 'numeric', month: 'short', year: '2-digit' })}</div>
             </button>
           ))}
         </div>
@@ -420,7 +420,7 @@ function Photos() {
           }
         }}
       />
-      <Sheet open={!!view} onClose={() => setView(null)} title={view ? new Date(view.at).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }) : ''}>
+      <Sheet open={!!view} onClose={() => setView(null)} title={view ? new Date(view.at).toLocaleDateString(DATE_LOCALE, { day: 'numeric', month: 'long', year: 'numeric' }) : ''}>
         {view && (
           <div className="flex flex-col gap-3">
             <Thumb p={view} className="max-h-[62dvh] w-full" contain />
@@ -439,7 +439,7 @@ function Thumb({ p, className = '', contain }: { p: Photo; className?: string; c
   const url = usePhotoUrl(p)
   if (url === 'missing') return <div className={`grid place-items-center rounded-xl bg-raised text-center text-[11px] text-faint ${className}`}>Not on this phone yet</div>
   if (!url) return <div className={`animate-pulse rounded-xl bg-raised ${className}`} />
-  return <img src={url} alt={`Progress photo from ${new Date(p.at).toLocaleDateString()}`} className={`rounded-xl bg-raised ${contain ? 'object-contain' : 'object-cover'} ${className}`} />
+  return <img src={url} alt={`Progress photo from ${new Date(p.at).toLocaleDateString(DATE_LOCALE)}`} className={`rounded-xl bg-raised ${contain ? 'object-contain' : 'object-cover'} ${className}`} />
 }
 
 function Compare({ list }: { list: Photo[] }) {
@@ -455,7 +455,7 @@ function Compare({ list }: { list: Photo[] }) {
     <label className="flex flex-1 flex-col gap-1">
       <span className="text-[12px] text-mute">{label}</span>
       <select value={value} onChange={(e) => set(e.target.value)} className="h-11 rounded-xl bg-raised px-3 text-[15px] outline-none [color-scheme:dark]">
-        {list.map((p) => <option key={p.id} value={p.id}>{new Date(p.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}</option>)}
+        {list.map((p) => <option key={p.id} value={p.id}>{new Date(p.at).toLocaleDateString(DATE_LOCALE, { day: 'numeric', month: 'short', year: 'numeric' })}</option>)}
       </select>
     </label>
   )
@@ -473,7 +473,7 @@ function Compare({ list }: { list: Photo[] }) {
         <span className="absolute right-2 top-2 rounded-full bg-black/60 px-2 py-0.5 text-[11px]">After</span>
       </div>
       <input type="range" min={0} max={100} value={pos} onChange={(e) => setPos(Number(e.target.value))} aria-label="Slide between before and after" className="w-full accent-[var(--color-accent)]" />
-      <p className="text-center text-[13px] text-mute">{days} days apart. Drag the slider to compare.</p>
+      <p className="text-center text-[13px] text-mute">{plural(days, 'day')} apart. Drag the slider to compare.</p>
     </div>
   )
 }

@@ -169,7 +169,7 @@ export function NumberField({ value, onChange, step, min = 0, label, dim, compac
       i.classList.add('bump')
     }
   }
-  const btn = tight ? 'w-6' : compact ? 'w-8' : 'w-9'
+  const btn = tight ? 'w-6 tight-step' : compact ? 'w-8' : 'w-9'
   return (
     <div className={`flex h-12 items-stretch overflow-hidden rounded-xl bg-raised ${dim ? 'opacity-60' : ''}`}>
       <button type="button" aria-label={`Less ${label}`} className={`${btn} grid shrink-0 place-items-center text-mute active:bg-line`} onClick={() => nudge(-step)}>
@@ -206,6 +206,7 @@ const fmt = (n: number) => String(round(n))
 export function Chip({ active, children, ...p }: { active?: boolean } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
     <button
+      aria-pressed={active}
       className={`h-9 shrink-0 rounded-full border px-3.5 text-[14px] transition ${active ? 'border-ink bg-ink text-bg' : 'border-line text-mute active:bg-raised'}`}
       {...p}
     >

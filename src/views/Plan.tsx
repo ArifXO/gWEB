@@ -13,7 +13,7 @@ import { groupRuns, nextRoutine, normalizeGroups, rotation } from '../lib/sessio
 import { encodePlan, planFor, sendLink, shareUrl } from '../lib/share'
 import { STARTERS } from '../lib/starters'
 import { useStore } from '../lib/store'
-import { finished, modeFor, sidesFor } from '../lib/training'
+import { finished, modeFor, sidesFor, plural } from '../lib/training'
 import { uid, type Routine, type RoutineItem } from '../lib/types'
 
 const letter = (i: number) => (i < 26 ? String.fromCharCode(65 + i) : String(i + 1))
@@ -93,7 +93,7 @@ export function Plan() {
                       <span className="truncate text-[17px] font-medium">{r.name}</span>
                       {isNext && <span className="shrink-0 text-[12px] font-medium text-accent">Up next</span>}
                     </div>
-                    <div className="mt-0.5 text-[13px] text-mute">{r.items.length} exercises · about {routineMinutes(r)} min</div>
+                    <div className="mt-0.5 text-[13px] text-mute">{plural(r.items.length, 'exercise')} · about {routineMinutes(r)} min</div>
                   </div>
                   {reorder ? (
                     <div className="flex">
@@ -233,13 +233,13 @@ export function RoutineEdit() {
                             <ExerciseAnim ex={ex} size={48} />
                           </span>
                           <span className="min-w-0">
-                            <span className="block truncate text-[16px] font-medium">{ex.name}</span>
-                            <span className="block text-[12px] text-mute">{ex.muscle} · <span className="text-ink/70 underline decoration-line underline-offset-2">How to</span></span>
+                            <span className="block text-[16px] font-medium leading-tight">{ex.name}</span>
+                            <span className="block text-[12px] text-mute">{ex.muscle} · <span className="whitespace-nowrap text-ink/70 underline decoration-line underline-offset-2">How to</span></span>
                           </span>
                         </button>
-                        <button aria-label="Move up" disabled={i === 0} onClick={() => move(i, -1)} className="grid size-10 place-items-center rounded-full text-mute disabled:opacity-25"><IUp size={18} /></button>
-                        <button aria-label="Move down" disabled={i === r.items.length - 1} onClick={() => move(i, 1)} className="grid size-10 place-items-center rounded-full text-mute disabled:opacity-25"><IDown size={18} /></button>
-                        <button aria-label={`Remove ${ex.name}`} onClick={() => items(r.items.filter((_, j) => j !== i))} className="grid size-10 place-items-center rounded-full text-mute"><ITrash size={18} /></button>
+                        <button aria-label="Move up" disabled={i === 0} onClick={() => move(i, -1)} className="grid size-10 shrink-0 place-items-center rounded-full text-mute disabled:opacity-25"><IUp size={18} /></button>
+                        <button aria-label="Move down" disabled={i === r.items.length - 1} onClick={() => move(i, 1)} className="grid size-10 shrink-0 place-items-center rounded-full text-mute disabled:opacity-25"><IDown size={18} /></button>
+                        <button aria-label={`Remove ${ex.name}`} onClick={() => items(r.items.filter((_, j) => j !== i))} className="grid size-10 shrink-0 place-items-center rounded-full text-mute"><ITrash size={18} /></button>
                       </div>
                       <div className="mt-2 grid grid-cols-3 gap-2">
                         <Field label="Sets"><NumberField compact label="Sets" value={it.sets} step={1} min={1} onChange={(v) => setItem(i, { sets: Math.max(1, Math.round(v)) })} /></Field>

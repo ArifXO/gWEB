@@ -51,6 +51,14 @@ export function ExerciseBlock({ entry, index, count, workoutId, startedAt, onCha
   const sug = !editing && mode === 'reps' && entry.targetReps ? suggest(last?.sets ?? null, entry.targetReps, step) : null
 
   const setAt = (i: number, p: Partial<SetLog>) => onChange({ ...entry, sets: entry.sets.map((s, j) => (j === i ? { ...s, ...p } : s)) })
+  /**
+   * A new weight also fills the later sets still waiting at the old weight, so the common case is
+   * one change per exercise. A set you've typed a different weight into, or ticked, keeps its own.
+   */
+  const setWeight = (i: number, w: number) => {
+    const cur = entry.sets[i]
+    onChange({ ...entry, sets: entry.sets.map((s, j) => (j === i ? { ...s, w } : j > i && !cur.warm && !s.warm && !s.done && s.w === cur.w ? { ...s, w } : s)) })
+  }
   const addSet = () => {
     const l = [...entry.sets].reverse().find((s) => !s.warm) ?? entry.sets[entry.sets.length - 1]
     const base: SetLog = l ? { ...l, warm: undefined } : mode === 'time' ? { w: 0, r: 0, t: 30, done: false } : mode === 'cardio' ? { w: 0, r: 0, t: 1200, d: 0, done: false } : { w: 0, r: 10, done: false }
@@ -93,11 +101,8 @@ export function ExerciseBlock({ entry, index, count, workoutId, startedAt, onCha
   const tick = (i: number, patch: Partial<SetLog> = {}) => {
     const s = { ...entry.sets[i], ...patch }
     const done = !s.done
-    // carry the numbers forward to the next untouched sets of the same kind, so the common case is one tap per set
-    const sets = entry.sets.map((x, j) =>
-      // (warm-ups ramp up, so they keep their own weights)
-      j === i ? { ...s, done } : done && !s.warm && j > i && !x.done && !x.warm ? { ...x, w: s.w, r: x.r || s.r } : x,
-    )
+    // Weights already follow as you change them (see setWeight), so ticking never overwrites a number you typed.
+    const sets = entry.sets.map((x, j) => (j === i ? { ...s, done } : done && !s.warm && j > i && !x.done && !x.warm && !x.r ? { ...x, r: s.r } : x))
     setJustDone(done ? i : null)
     onChange({ ...entry, sets })
     if (done) {
@@ -170,7 +175,7 @@ export function ExerciseBlock({ entry, index, count, workoutId, startedAt, onCha
           <span className="min-w-0">
             <span className={`block text-[18px] font-semibold leading-tight tracking-tight ${allDone ? 'text-mute' : ''}`}>{ex.name}</span>
             <span className="mt-1 block text-[13px] text-mute">
-              {ex.muscle} · {ex.equipment} · <span className="text-ink/70 underline decoration-line underline-offset-2">How to</span>
+              {ex.muscle} · {ex.equipment} · <span className="whitespace-nowrap text-ink/70 underline decoration-line underline-offset-2">How to</span>
             </span>
           </span>
         </button>
@@ -223,7 +228,7 @@ export function ExerciseBlock({ entry, index, count, workoutId, startedAt, onCha
                     </>
                   ) : mode === 'time' ? (
                     <>
-                      <NumberField compact label={`Set ${labels[i]} weight`} value={s.w} step={step} onChange={(w) => setAt(i, { w })} dim={s.done && !editing} />
+                      <NumberField compact label={`Set ${labels[i]} weight`} value={s.w} step={step} onChange={(w) => setWeight(i, w)} dim={s.done && !editing} />
                       {running ? (
                         <div className="num grid h-12 place-items-center rounded-xl bg-accent/15 text-[20px] font-semibold text-accent" aria-live="polite">{fmtDuration(left * 1000)}</div>
                       ) : (
@@ -232,7 +237,7 @@ export function ExerciseBlock({ entry, index, count, workoutId, startedAt, onCha
                     </>
                   ) : (
                     <>
-                      <NumberField compact={!entry.sides} tight={entry.sides} label={`Set ${labels[i]} weight`} value={s.w} step={step} onChange={(w) => setAt(i, { w })} dim={s.done && !editing} />
+                      <NumberField compact={!entry.sides} tight={entry.sides} label={`Set ${labels[i]} weight`} value={s.w} step={step} onChange={(w) => setWeight(i, w)} dim={s.done && !editing} />
                       {entry.sides && <NumberField tight label={`Set ${labels[i]} left reps`} value={s.l ?? s.r} step={1} onChange={(l) => setAt(i, { l: Math.round(l) })} dim={s.done && !editing} />}
                       <NumberField compact={!entry.sides} tight={entry.sides} label={`Set ${labels[i]} ${entry.sides ? 'right reps' : 'reps'}`} value={s.r} step={1} onChange={(r) => setAt(i, { r: Math.round(r) })} dim={s.done && !editing} />
                     </>
@@ -266,6 +271,9 @@ export function ExerciseBlock({ entry, index, count, workoutId, startedAt, onCha
           )
         })}
       </ol>
+      {mode === 'reps' && !editing && entry.sets.some((s) => s.warm) && !entry.sets.some((s) => s.done) && (
+        <p className="mx-4 mt-2 text-[12px] text-faint">W is a warm-up: lighter, and not counted in your bests.</p>
+      )}
       {mode === 'time' && !editing && entry.sets.some((s) => !s.done) && (
         <p className="mx-4 mt-2 text-[12px] text-faint">Tap ▶ to start the countdown. Tap again to stop early.</p>
       )}
@@ -475,11 +483,14 @@ function MenuItem({ children, icon, danger, ...p }: { icon: React.ReactNode; dan
 
 const distUnit = (unit: string) => (unit === 'lb' ? 'mi' : 'km')
 
+/** Reps of a set: "10", or "L10 R9" when left and right are counted. */
+export const sidesText = (s: SetLog) => (s.l !== undefined ? `L${s.l} R${s.r}` : String(s.r))
+
 /** One set as text: "60 kg × 10", "45 s", "20 min · 3.2 km", "8/8". */
 export function setText(s: SetLog, unit: string): string {
   if (s.d !== undefined) return `${fmtNum(Math.round(((s.t ?? 0) / 60) * 10) / 10)} min${s.d ? ` · ${fmtNum(s.d)} ${distUnit(unit)}` : ''}`
   if (s.t !== undefined && !s.r) return `${s.w ? `${fmtNum(s.w)} ${unit} · ` : ''}${s.t} s`
-  const reps = s.l !== undefined ? `${s.l}/${s.r}` : String(s.r)
+  const reps = sidesText(s)
   return s.w ? `${fmtNum(s.w)} ${unit} × ${reps}` : `${reps} reps`
 }
 
@@ -489,7 +500,7 @@ export function summarize(all: SetLog[], unit: string): string {
   if (!sets.length) return ''
   const s0 = sets[0]
   if (s0.d !== undefined || (s0.t !== undefined && !s0.r)) return sets.map((s) => setText(s, unit)).join(', ')
-  const reps = (s: SetLog) => (s.l !== undefined ? `${s.l}/${s.r}` : String(s.r))
+  const reps = sidesText
   const same = sets.every((s) => s.w === s0.w)
   if (same) return s0.w ? `${fmtNum(s0.w)} ${unit} × ${sets.map(reps).join(', ')}` : `${sets.map(reps).join(', ')} reps`
   return sets.map((s) => `${fmtNum(s.w)}×${reps(s)}`).join(', ')

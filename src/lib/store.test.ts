@@ -57,3 +57,25 @@ describe('store merge', () => {
     expect(useStore.getState().active).toBeNull()
   })
 })
+
+describe('units', () => {
+  beforeEach(() => useStore.getState().resetLocal())
+
+  it('switching kg to lb converts saved weights, and back again', () => {
+    const s = useStore.getState()
+    s.saveWorkout({ id: 'w1', name: 'A', startedAt: 1, finishedAt: 2, updatedAt: 0, entries: [{ exerciseId: 'bench-press', rest: 90, sets: [{ w: 60, r: 8, done: true }] }] })
+    s.logWeight('2026-11-29', 80)
+    s.setSettings({ goalWeight: 75 })
+    useStore.getState().setUnit('lb')
+    let st = useStore.getState()
+    expect(st.settings.unit).toBe('lb')
+    expect(st.workouts.w1.entries[0].sets[0].w).toBe(132.3)
+    expect(st.weights['2026-11-29'].w).toBe(176.4)
+    expect(st.settings.goalWeight).toBe(165.3)
+    expect(st.dirty['workout:w1']).toBeTruthy()
+    useStore.getState().setUnit('kg')
+    st = useStore.getState()
+    expect(st.workouts.w1.entries[0].sets[0].w).toBe(60)
+    expect(st.weights['2026-11-29'].w).toBe(80)
+  })
+})

@@ -3,8 +3,13 @@ import type { Entry, Mode, SetLog, Workout } from './types'
 
 /** How an exercise is logged when nothing says otherwise. */
 export function modeFor(ex: Exercise): Mode {
-  if (ex.muscle === 'Cardio' || ex.pattern === 'run') return 'cardio'
-  if (ex.pattern === 'plank' || /\b(plank|hold|hang|wall sit|hollow|l-sit|carry|farmer)/i.test(ex.name)) return 'time'
+  const n = ex.name
+  if (ex.muscle === 'Cardio') return 'cardio'
+  // "run" must be a whole word: crunches are not cardio
+  if (ex.pattern === 'run' && !/crunch|stairs?\b|push|air bike/i.test(n) && /\b(run|running|jog|sprints?|skipping|bike|cycling|treadmill|elliptical|rowing machine|jump rope)\b/i.test(n)) return 'cardio'
+  // Holds. "Hang" alone would catch Hanging Leg Raise and Hang Clean, which are done for reps.
+  if (/push[- ]?up|clean|snatch|pull|raise|pike|good morning/i.test(n)) return 'reps'
+  if (ex.pattern === 'plank' || /\b(plank|hold|dead hang|wall sit|hollow|l-sit|carry|farmer'?s? walk|farmer)/i.test(n)) return 'time'
   return 'reps'
 }
 
@@ -153,5 +158,14 @@ export function fmtDuration(ms: number): string {
   return h ? `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}` : `${m}:${String(sec).padStart(2, '0')}`
 }
 
+/** A finished workout's length in words: "55 min", "1 h 5 min". */
+export function fmtLength(ms: number): string {
+  const m = Math.max(1, Math.round(ms / 60000))
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`
+}
+
 export const fmtNum = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1).replace(/\.0$/, ''))
 export const fmtBig = (n: number) => Math.round(n).toLocaleString('en-US')
+
+/** "1 workout", "3 workouts". Pass the plural when adding "s" isn't right. */
+export const plural = (n: number, one: string, many = `${one}s`) => `${fmtBig(n)} ${n === 1 ? one : many}`

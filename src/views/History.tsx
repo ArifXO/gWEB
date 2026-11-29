@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ExerciseBlock, setText, summarize } from '../components/ExerciseBlock'
+import { ExerciseBlock, setText, sidesText, summarize } from '../components/ExerciseBlock'
 import { ExercisePicker } from '../components/ExercisePicker'
 import { IChevronRight, IPlus } from '../components/icons'
 import { Button, Card, Empty, Header, Sheet, useToast } from '../components/ui'
@@ -9,9 +9,9 @@ import { makeEntry, normalizeGroups, rotation, routineFromWorkout } from '../lib
 import { uid } from '../lib/types'
 import { IPlay } from '../components/icons'
 import { useStore } from '../lib/store'
-import { bests, finished, fmtBig, fmtDuration, prsFor, workSets, workoutVolume } from '../lib/training'
+import { bests, finished, fmtBig, prsFor, workSets, workoutVolume, plural, fmtLength } from '../lib/training'
 import type { Workout } from '../lib/types'
-import { relDay } from '../lib/dates'
+import { relDay, DATE_LOCALE } from '../lib/dates'
 
 export function History() {
   const workouts = useStore((s) => s.workouts)
@@ -21,7 +21,7 @@ export function History() {
   const groups = useMemo(() => {
     const m = new Map<string, Workout[]>()
     for (const w of hist) {
-      const k = new Date(w.startedAt).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
+      const k = new Date(w.startedAt).toLocaleDateString(DATE_LOCALE, { month: 'long', year: 'numeric' })
       m.set(k, [...(m.get(k) ?? []), w])
     }
     return [...m.entries()]
@@ -29,7 +29,7 @@ export function History() {
 
   return (
     <div className="mx-auto max-w-[560px] pb-28">
-      <Header title="History" sub={hist.length ? `${hist.length} workouts` : undefined} />
+      <Header title="History" sub={hist.length ? plural(hist.length, 'workout') : undefined} />
       {hist.length === 0 && <Empty title="No workouts yet">Finished workouts show up here.</Empty>}
       <div className="px-4">
         {groups.map(([month, ws]) => (
@@ -47,8 +47,8 @@ export function History() {
                         </div>
                         <div className="mt-1 truncate text-[13px] text-mute">{w.entries.map((e) => get(e.exerciseId).name).join(', ')}</div>
                         <div className="num mt-1.5 flex gap-3 text-[12px] text-faint">
-                          <span>{fmtDuration((w.finishedAt ?? w.startedAt) - w.startedAt)}</span>
-                          <span>{workSets(w)} sets</span>
+                          <span>{fmtLength((w.finishedAt ?? w.startedAt) - w.startedAt)}</span>
+                          <span>{plural(workSets(w), 'set')}</span>
                           <span>{fmtBig(workoutVolume(w))} {unit}</span>
                         </div>
                       </div>
@@ -103,7 +103,7 @@ export function WorkoutDetail() {
       <Header
         title={edit ? 'Edit workout' : w.name}
         back={justDone ? '/' : '/history'}
-        sub={`${date.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · ${date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`}
+        sub={`${date.toLocaleDateString(DATE_LOCALE, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · ${date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`}
         right={!edit && <Button kind="ghost" className="min-h-10 px-3 text-[15px]" onClick={() => setEdit(structuredClone(saved))}>Edit</Button>}
       />
       <div className="flex flex-col gap-3 px-4 pt-2">
@@ -121,7 +121,7 @@ export function WorkoutDetail() {
           </Card>
         )}
         <div className="grid grid-cols-3 gap-2">
-          <Stat label="Time" value={fmtDuration((w.finishedAt ?? w.startedAt) - w.startedAt)} />
+          <Stat label="Time" value={fmtLength((w.finishedAt ?? w.startedAt) - w.startedAt)} />
           <Stat label="Sets" value={String(workSets(w))} />
           <Stat label={`Lifted (${unit})`} value={fmtBig(workoutVolume(w))} />
         </div>
@@ -202,7 +202,7 @@ export function WorkoutDetail() {
                         return e.sets.map((s, j) => (
                           <li key={j} className={`num flex gap-3 text-[14px] ${s.warm ? 'text-mute' : ''}`}>
                             <span className={`w-5 ${s.warm ? 'text-warn' : 'text-faint'}`}>{s.warm ? 'W' : ++n}</span>
-                            <span>{s.w || s.t !== undefined || s.d !== undefined ? setText(s, unit) : `${ex.bodyweight ? 'Bodyweight' : '—'} × ${s.l !== undefined ? `${s.l}/${s.r}` : s.r}`}</span>
+                            <span>{s.w || s.t !== undefined || s.d !== undefined ? setText(s, unit) : `${ex.bodyweight ? 'Bodyweight' : '—'} × ${sidesText(s)}`}</span>
                           </li>
                         ))
                       })()}
