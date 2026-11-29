@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { BodyMap } from '../components/BodyMap'
 import { Button, Card, Empty, Header } from '../components/ui'
 import { useExercises } from '../lib/exercises'
@@ -14,12 +14,16 @@ export function ShareImport() {
   const nav = useNavigate()
   const [plan, setPlan] = useState<SharedPlan | null | 'bad'>(null)
   const { get } = useExercises()
+  const { hash } = useLocation()
 
   useEffect(() => {
-    const code = location.hash.slice(1)
+    const code = hash.slice(1)
+    setPlan(null)
     if (!code) return setPlan('bad')
-    decodePlan(code).then(setPlan, () => setPlan('bad'))
-  }, [])
+    let live = true
+    decodePlan(code).then((p) => live && setPlan(p), () => live && setPlan('bad'))
+    return () => void (live = false)
+  }, [hash])
 
   if (plan === null) return <Header title="Shared plan" back="/plan" />
   if (plan === 'bad')

@@ -1,5 +1,7 @@
 /** Dates read day first (29 Nov), whatever the phone's language. */
 export const DATE_LOCALE = 'en-GB'
+/** Three-letter months (en-GB would say "Sept"). */
+export const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
 export function relDay(t: number, now = Date.now()) {
   const d0 = new Date(now).setHours(0, 0, 0, 0)

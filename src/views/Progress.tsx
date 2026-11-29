@@ -13,7 +13,7 @@ import type { Photo } from '../lib/types'
 import type { SetLog, Workout } from '../lib/types'
 import { IPlus } from '../components/icons'
 import type { Exercise, Muscle } from '../lib/catalogue'
-import { relDay, DATE_LOCALE } from '../lib/dates'
+import { relDay, DATE_LOCALE, MONTHS } from '../lib/dates'
 
 export default function Progress() {
   const workouts = useStore((s) => s.workouts)
@@ -243,13 +243,13 @@ function Calendar({ hist }: { hist: Workout[] }) {
     <Card className="p-4">
       <div className="flex items-baseline justify-between">
         <h2 className="text-[15px] font-semibold">Your year</h2>
-        <span className="text-[12px] text-mute">{plural(days, 'day')} · {plural(count, 'workout')}</span>
+        <span className="text-[12px] text-mute">{days === count ? plural(count, 'workout') : `${plural(count, 'workout')} on ${plural(days, 'day')}`}</span>
       </div>
       <div ref={scroller} className="no-scrollbar -mx-1 mt-3 overflow-x-auto px-1">
         <div className="flex w-max gap-[3px]" role="img" aria-label={`${plural(count, 'workout')} on ${plural(days, 'day')} in the last year`}>
           {cols.map((col, i) => {
             const first = new Date(col[0].t)
-            const label = first.getDate() <= 7 ? first.toLocaleDateString(DATE_LOCALE, { month: 'short' }) : ''
+            const label = first.getDate() <= 7 ? MONTHS[first.getMonth()] : ''
             return (
               <div key={i} className="flex flex-col gap-[3px]">
                 <div className="h-3 text-[9px] leading-3 text-faint">{label}</div>

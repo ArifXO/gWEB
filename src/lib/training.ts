@@ -158,6 +158,12 @@ export function fmtDuration(ms: number): string {
   return h ? `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}` : `${m}:${String(sec).padStart(2, '0')}`
 }
 
+/** A finished workout's length in words: "55 min", "1 h 5 min". */
+export function fmtLength(ms: number): string {
+  const m = Math.max(1, Math.round(ms / 60000))
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`
+}
+
 export const fmtNum = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1).replace(/\.0$/, ''))
 export const fmtBig = (n: number) => Math.round(n).toLocaleString('en-US')
 

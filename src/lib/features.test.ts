@@ -148,3 +148,17 @@ describe('how exercises are counted', () => {
     expect(plural(2, 'workout')).toBe('2 workouts')
   })
 })
+
+describe('refinements', () => {
+  it('routine names from a workout stay unique', async () => {
+    const { uniqueName } = await import('./session')
+    expect(uniqueName('Push', ['Pull'])).toBe('Push')
+    expect(uniqueName('Push', ['push', 'Push 2'])).toBe('Push 3')
+  })
+  it('workout length reads in minutes', async () => {
+    const { fmtLength } = await import('./training')
+    expect(fmtLength(55 * 60000)).toBe('55 min')
+    expect(fmtLength(65 * 60000)).toBe('1 h 5 min')
+    expect(fmtLength(60 * 60000)).toBe('1 h')
+  })
+})

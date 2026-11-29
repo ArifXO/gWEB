@@ -114,7 +114,7 @@ export function normalizeGroups<T extends { group?: string }>(list: T[]): T[] {
 export function routineFromWorkout(w: Workout, order: number): Omit<Routine, 'updatedAt'> {
   return {
     id: uid(),
-    name: w.name,
+    name: uniqueName(w.name, Object.values(useStore.getState().routines).filter((r) => !r.deleted).map((r) => r.name)),
     order,
     items: w.entries.map((e) => {
       const work = e.sets.filter((s) => !s.warm)
@@ -134,6 +134,15 @@ export function routineFromWorkout(w: Workout, order: number): Omit<Routine, 'up
       }
     }),
   }
+}
+
+/** "Push", or "Push 2" when a routine is already called Push. */
+export function uniqueName(name: string, taken: string[]): string {
+  const t = new Set(taken.map((x) => x.trim().toLowerCase()))
+  if (!t.has(name.trim().toLowerCase())) return name
+  let n = 2
+  while (t.has(`${name} ${n}`.toLowerCase())) n++
+  return `${name} ${n}`
 }
 
 function mostCommon(a: number[]): number | undefined {

@@ -101,7 +101,8 @@ export default function Workout() {
                   update(a)
                 }}
                 onSwap={(id, toBackup) => {
-                  const ticked = e.sets.filter((s) => s.done)
+                  // Only real work keeps the old exercise in the log; ticked warm-ups alone just move over.
+                  const ticked = e.sets.some((s) => s.done && !s.warm) ? e.sets.filter((s) => s.done) : []
                   // Sets you've already ticked stay with the exercise you did them on; the new one gets the rest.
                   const left = ticked.length ? e.sets.filter((s) => !s.done && !s.warm) : e.sets.filter((s) => !s.warm)
                   const warmups = ticked.length ? 0 : e.sets.length - left.length

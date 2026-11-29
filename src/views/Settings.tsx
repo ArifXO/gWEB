@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { DATE_LOCALE } from '../lib/dates'
+import { MONTHS } from '../lib/dates'
 import { Button, Card, Header, NumberField, Sheet, useToast } from '../components/ui'
 import { Toggle } from '../components/ExerciseBlock'
 import { askNotify, beep, flash, notifySupported, unlockAudio } from '../lib/alerts'
@@ -154,13 +154,13 @@ export default function Settings({ session }: { session: Session | null }) {
         {preview && (
           <div className="flex flex-col gap-3">
             <p className="text-[15px]">
-              Found <span className="num font-semibold">{preview.workouts.length}</span> workouts
-              {preview.workouts.length > 0 && (
-                <span className="text-mute">
-                  {' '}from {new Date(Math.min(...preview.workouts.map((w) => w.startedAt))).toLocaleDateString(DATE_LOCALE, { month: 'short', year: 'numeric' })} to{' '}
-                  {new Date(Math.max(...preview.workouts.map((w) => w.startedAt))).toLocaleDateString(DATE_LOCALE, { month: 'short', year: 'numeric' })}
-                </span>
-              )}
+              Found <span className="num font-semibold">{plural(preview.workouts.length, 'workout')}</span>
+              {preview.workouts.length > 0 && (() => {
+                const m = (t: number) => `${MONTHS[new Date(t).getMonth()]} ${new Date(t).getFullYear()}`
+                const a = m(Math.min(...preview.workouts.map((w) => w.startedAt)))
+                const z = m(Math.max(...preview.workouts.map((w) => w.startedAt)))
+                return <span className="text-mute">{a === z ? ` from ${a}` : ` from ${a} to ${z}`}</span>
+              })()}
               .
             </p>
             {preview.newExercises.length > 0 && (

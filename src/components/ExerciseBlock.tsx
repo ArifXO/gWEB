@@ -271,6 +271,9 @@ export function ExerciseBlock({ entry, index, count, workoutId, startedAt, onCha
           )
         })}
       </ol>
+      {mode === 'reps' && !editing && entry.sets.some((s) => s.warm) && !entry.sets.some((s) => s.done) && (
+        <p className="mx-4 mt-2 text-[12px] text-faint">W is a warm-up: lighter, and not counted in your bests.</p>
+      )}
       {mode === 'time' && !editing && entry.sets.some((s) => !s.done) && (
         <p className="mx-4 mt-2 text-[12px] text-faint">Tap ▶ to start the countdown. Tap again to stop early.</p>
       )}
@@ -480,11 +483,14 @@ function MenuItem({ children, icon, danger, ...p }: { icon: React.ReactNode; dan
 
 const distUnit = (unit: string) => (unit === 'lb' ? 'mi' : 'km')
 
+/** Reps of a set: "10", or "L10 R9" when left and right are counted. */
+export const sidesText = (s: SetLog) => (s.l !== undefined ? `L${s.l} R${s.r}` : String(s.r))
+
 /** One set as text: "60 kg × 10", "45 s", "20 min · 3.2 km", "8/8". */
 export function setText(s: SetLog, unit: string): string {
   if (s.d !== undefined) return `${fmtNum(Math.round(((s.t ?? 0) / 60) * 10) / 10)} min${s.d ? ` · ${fmtNum(s.d)} ${distUnit(unit)}` : ''}`
   if (s.t !== undefined && !s.r) return `${s.w ? `${fmtNum(s.w)} ${unit} · ` : ''}${s.t} s`
-  const reps = s.l !== undefined ? `${s.l}/${s.r}` : String(s.r)
+  const reps = sidesText(s)
   return s.w ? `${fmtNum(s.w)} ${unit} × ${reps}` : `${reps} reps`
 }
 
@@ -494,7 +500,7 @@ export function summarize(all: SetLog[], unit: string): string {
   if (!sets.length) return ''
   const s0 = sets[0]
   if (s0.d !== undefined || (s0.t !== undefined && !s0.r)) return sets.map((s) => setText(s, unit)).join(', ')
-  const reps = (s: SetLog) => (s.l !== undefined ? `${s.l}/${s.r}` : String(s.r))
+  const reps = sidesText
   const same = sets.every((s) => s.w === s0.w)
   if (same) return s0.w ? `${fmtNum(s0.w)} ${unit} × ${sets.map(reps).join(', ')}` : `${sets.map(reps).join(', ')} reps`
   return sets.map((s) => `${fmtNum(s.w)}×${reps(s)}`).join(', ')

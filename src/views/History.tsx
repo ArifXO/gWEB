@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ExerciseBlock, setText, summarize } from '../components/ExerciseBlock'
+import { ExerciseBlock, setText, sidesText, summarize } from '../components/ExerciseBlock'
 import { ExercisePicker } from '../components/ExercisePicker'
 import { IChevronRight, IPlus } from '../components/icons'
 import { Button, Card, Empty, Header, Sheet, useToast } from '../components/ui'
@@ -9,7 +9,7 @@ import { makeEntry, normalizeGroups, rotation, routineFromWorkout } from '../lib
 import { uid } from '../lib/types'
 import { IPlay } from '../components/icons'
 import { useStore } from '../lib/store'
-import { bests, finished, fmtBig, fmtDuration, prsFor, workSets, workoutVolume, plural } from '../lib/training'
+import { bests, finished, fmtBig, prsFor, workSets, workoutVolume, plural, fmtLength } from '../lib/training'
 import type { Workout } from '../lib/types'
 import { relDay, DATE_LOCALE } from '../lib/dates'
 
@@ -47,7 +47,7 @@ export function History() {
                         </div>
                         <div className="mt-1 truncate text-[13px] text-mute">{w.entries.map((e) => get(e.exerciseId).name).join(', ')}</div>
                         <div className="num mt-1.5 flex gap-3 text-[12px] text-faint">
-                          <span>{fmtDuration((w.finishedAt ?? w.startedAt) - w.startedAt)}</span>
+                          <span>{fmtLength((w.finishedAt ?? w.startedAt) - w.startedAt)}</span>
                           <span>{plural(workSets(w), 'set')}</span>
                           <span>{fmtBig(workoutVolume(w))} {unit}</span>
                         </div>
@@ -121,7 +121,7 @@ export function WorkoutDetail() {
           </Card>
         )}
         <div className="grid grid-cols-3 gap-2">
-          <Stat label="Time" value={fmtDuration((w.finishedAt ?? w.startedAt) - w.startedAt)} />
+          <Stat label="Time" value={fmtLength((w.finishedAt ?? w.startedAt) - w.startedAt)} />
           <Stat label="Sets" value={String(workSets(w))} />
           <Stat label={`Lifted (${unit})`} value={fmtBig(workoutVolume(w))} />
         </div>
@@ -202,7 +202,7 @@ export function WorkoutDetail() {
                         return e.sets.map((s, j) => (
                           <li key={j} className={`num flex gap-3 text-[14px] ${s.warm ? 'text-mute' : ''}`}>
                             <span className={`w-5 ${s.warm ? 'text-warn' : 'text-faint'}`}>{s.warm ? 'W' : ++n}</span>
-                            <span>{s.w || s.t !== undefined || s.d !== undefined ? setText(s, unit) : `${ex.bodyweight ? 'Bodyweight' : '—'} × ${s.l !== undefined ? `${s.l}/${s.r}` : s.r}`}</span>
+                            <span>{s.w || s.t !== undefined || s.d !== undefined ? setText(s, unit) : `${ex.bodyweight ? 'Bodyweight' : '—'} × ${sidesText(s)}`}</span>
                           </li>
                         ))
                       })()}

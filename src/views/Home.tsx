@@ -9,7 +9,7 @@ import { muscleLoad } from '../lib/muscles'
 import { after, nextRoutine, rotation, startWorkout } from '../lib/session'
 import { routineMinutes } from './Plan'
 import { useStore } from '../lib/store'
-import { doneSets, finished, fmtBig, fmtDuration, weekStart, weekday, workoutVolume, plural } from '../lib/training'
+import { doneSets, finished, fmtBig, fmtDuration, weekStart, weekday, workoutVolume, plural, fmtLength } from '../lib/training'
 import { useToast } from '../components/ui'
 import type { Routine } from '../lib/types'
 import { relDay, DATE_LOCALE } from '../lib/dates'
@@ -155,7 +155,7 @@ export default function Home() {
               <div className="min-w-0 flex-1">
                 <div className="truncate text-[16px] font-medium">{last.name}</div>
                 <div className="mt-0.5 text-[13px] text-mute">
-                  {relDay(last.startedAt, now)} · <span className="num">{fmtDuration((last.finishedAt ?? last.startedAt) - last.startedAt)}</span> ·{' '}
+                  {relDay(last.startedAt, now)} · <span className="num">{fmtLength((last.finishedAt ?? last.startedAt) - last.startedAt)}</span> ·{' '}
                   <span className="num">{fmtBig(workoutVolume(last))}</span> {unit} lifted
                 </div>
               </div>
