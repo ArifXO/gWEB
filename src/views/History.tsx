@@ -1,15 +1,15 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ExerciseBlock, summarize } from '../components/ExerciseBlock'
+import { ExerciseBlock, setText, summarize } from '../components/ExerciseBlock'
 import { ExercisePicker } from '../components/ExercisePicker'
 import { IChevronRight, IPlus } from '../components/icons'
 import { Button, Card, Empty, Header, Sheet, useToast } from '../components/ui'
 import { useExercises } from '../lib/exercises'
-import { makeEntry } from '../lib/session'
+import { makeEntry, normalizeGroups, rotation, routineFromWorkout } from '../lib/session'
 import { uid } from '../lib/types'
 import { IPlay } from '../components/icons'
 import { useStore } from '../lib/store'
-import { bests, doneSets, finished, fmtBig, fmtDuration, prsFor, workoutVolume } from '../lib/training'
+import { bests, finished, fmtBig, fmtDuration, prsFor, workSets, workoutVolume } from '../lib/training'
 import type { Workout } from '../lib/types'
 import { relDay } from '../lib/dates'
 
@@ -48,7 +48,7 @@ export function History() {
                         <div className="mt-1 truncate text-[13px] text-mute">{w.entries.map((e) => get(e.exerciseId).name).join(', ')}</div>
                         <div className="num mt-1.5 flex gap-3 text-[12px] text-faint">
                           <span>{fmtDuration((w.finishedAt ?? w.startedAt) - w.startedAt)}</span>
-                          <span>{doneSets(w)} sets</span>
+                          <span>{workSets(w)} sets</span>
                           <span>{fmtBig(workoutVolume(w))} {unit}</span>
                         </div>
                       </div>
@@ -122,7 +122,7 @@ export function WorkoutDetail() {
         )}
         <div className="grid grid-cols-3 gap-2">
           <Stat label="Time" value={fmtDuration((w.finishedAt ?? w.startedAt) - w.startedAt)} />
-          <Stat label="Sets" value={String(doneSets(w))} />
+          <Stat label="Sets" value={String(workSets(w))} />
           <Stat label={`Lifted (${unit})`} value={fmtBig(workoutVolume(w))} />
         </div>
 
@@ -157,11 +157,11 @@ export function WorkoutDetail() {
                 workoutId={edit.id}
                 startedAt={edit.startedAt}
                 onChange={(ne) => setEdit({ ...edit, entries: edit.entries.map((x, j) => (j === i ? ne : x)) })}
-                onRemove={() => setEdit({ ...edit, entries: edit.entries.filter((_, j) => j !== i) })}
+                onRemove={() => setEdit({ ...edit, entries: normalizeGroups(edit.entries.filter((_, j) => j !== i)) })}
                 onMove={(d) => {
                   const a = [...edit.entries]
                   ;[a[i], a[i + d]] = [a[i + d], a[i]]
-                  setEdit({ ...edit, entries: a })
+                  setEdit({ ...edit, entries: normalizeGroups(a) })
                 }}
               />
             ))}
@@ -191,16 +191,21 @@ export function WorkoutDetail() {
               const ex = get(e.exerciseId)
               return (
                 <li key={i}>
-                  <Card className="p-4">
-                    <div className="text-[16px] font-medium">{ex.name}</div>
+                  <Card className={`p-4 ${e.group && (w.entries[i - 1]?.group === e.group || w.entries[i + 1]?.group === e.group) ? 'border-accent/35' : ''}`}>
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="text-[16px] font-medium">{ex.name}</span>
+                      {e.group && w.entries[i - 1]?.group !== e.group && w.entries[i + 1]?.group === e.group && <span className="text-[12px] text-accent">Superset</span>}
+                    </div>
                     <ol className="mt-2 space-y-1">
-                      {e.sets.map((s, j) => (
-                        <li key={j} className="num flex gap-3 text-[14px]">
-                          <span className="w-5 text-faint">{j + 1}</span>
-                          <span>{s.w ? `${s.w} ${unit}` : ex.bodyweight ? 'Bodyweight' : '—'}</span>
-                          <span className="text-mute">× {s.r}</span>
-                        </li>
-                      ))}
+                      {(() => {
+                        let n = 0
+                        return e.sets.map((s, j) => (
+                          <li key={j} className={`num flex gap-3 text-[14px] ${s.warm ? 'text-mute' : ''}`}>
+                            <span className={`w-5 ${s.warm ? 'text-warn' : 'text-faint'}`}>{s.warm ? 'W' : ++n}</span>
+                            <span>{s.w || s.t !== undefined || s.d !== undefined ? setText(s, unit) : `${ex.bodyweight ? 'Bodyweight' : '—'} × ${s.l !== undefined ? `${s.l}/${s.r}` : s.r}`}</span>
+                          </li>
+                        ))
+                      })()}
                     </ol>
                   </Card>
                 </li>
@@ -221,15 +226,24 @@ export function WorkoutDetail() {
                 routineId: saved.routineId,
                 startedAt: Date.now(),
                 updatedAt: 0,
-                entries: saved.entries.map((e) => {
-                  const n = makeEntry(get(e.exerciseId), { sets: e.sets.length, reps: e.targetReps ?? e.sets[0]?.r ?? 10, rest: e.rest })
-                  return { ...n, targetReps: e.targetReps }
-                }),
+                entries: routineFromWorkout(saved, 0).items.map((it, i) => ({ ...makeEntry(get(it.exerciseId), it), targetReps: saved.entries[i].targetReps })),
               })
               nav('/workout')
             }}
           >
             <IPlay size={16} /> Do this workout again
+          </Button>
+        )}
+        {!edit && (
+          <Button
+            kind="ghost"
+            onClick={() => {
+              const r = routineFromWorkout(saved, rotation(useStore.getState().routines).length)
+              useStore.getState().saveRoutine(r)
+              nav(`/plan/${r.id}`)
+            }}
+          >
+            Save as a routine
           </Button>
         )}
       </div>

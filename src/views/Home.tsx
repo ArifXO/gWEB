@@ -6,9 +6,11 @@ import { Button, Card, Sheet } from '../components/ui'
 import { useNow } from '../components/useNow'
 import { useExercises } from '../lib/exercises'
 import { muscleLoad } from '../lib/muscles'
-import { routineForDay, startWorkout } from '../lib/session'
+import { after, nextRoutine, rotation, startWorkout } from '../lib/session'
+import { routineMinutes } from './Plan'
 import { useStore } from '../lib/store'
 import { doneSets, finished, fmtBig, fmtDuration, weekStart, weekday, workoutVolume } from '../lib/training'
+import { useToast } from '../components/ui'
 import type { Routine } from '../lib/types'
 import { relDay } from '../lib/dates'
 
@@ -19,24 +21,27 @@ export default function Home() {
   const workouts = useStore((s) => s.workouts)
   const active = useStore((s) => s.active)
   const unit = useStore((s) => s.settings.unit)
+  const settings = useStore((s) => s.settings)
+  const setSettings = useStore((s) => s.setSettings)
+  const [toast, show] = useToast()
   const { get } = useExercises()
   const nav = useNavigate()
   const now = useNow(30_000)
   const [choose, setChoose] = useState(false)
 
-  const list = useMemo(() => Object.values(routines).filter((r) => !r.deleted).sort((a, b) => a.name.localeCompare(b.name)), [routines])
+  const list = useMemo(() => rotation(routines), [routines])
   const hist = useMemo(() => finished(workouts), [workouts])
   const today = weekday(now)
   const ws = weekStart(now)
   const trainedToday = hist.some((w) => w.startedAt >= new Date(now).setHours(0, 0, 0, 0))
-  const planned = routineForDay(routines, today)
-  const next = useMemo(() => {
-    for (let d = 1; d <= 7; d++) {
-      const r = routineForDay(routines, (today + d) % 7)
-      if (r) return { r, d }
-    }
-    return null
-  }, [routines, today])
+  const planned = useMemo(() => nextRoutine(routines, hist, settings), [routines, hist, settings])
+  const skip = () => {
+    if (!planned) return
+    const n = after(routines, planned.id)
+    if (!n || n.id === planned.id) return
+    setSettings({ nextRoutine: n.id, nextAt: Date.now() })
+    show(`Skipped ${planned.name}. ${n.name} is up next.`, { label: 'Undo', run: () => setSettings({ nextRoutine: planned.id, nextAt: Date.now() }) })
+  }
 
   const start = (r?: Routine) => {
     if (active) return nav('/workout')
@@ -48,11 +53,9 @@ export default function Home() {
     const t = ws + i * 86400000
     const date = new Date(t)
     const did = hist.some((w) => w.startedAt >= t && w.startedAt < t + 86400000)
-    const plan = !!routineForDay(routines, i)
-    return { label, day: date.getDate(), did, plan, isToday: i === today }
+    return { label, day: date.getDate(), did, isToday: i === today }
   })
   const thisWeek = hist.filter((w) => w.startedAt >= ws).length
-  const plannedCount = week.filter((d) => d.plan).length
   const last = hist[0]
 
   return (
@@ -88,8 +91,7 @@ export default function Home() {
         <div className="mb-2 flex items-baseline justify-between">
           <h2 className="text-[13px] font-medium uppercase tracking-[0.08em] text-mute">This week</h2>
           <span className="text-[13px] text-mute">
-            <span className="num text-ink">{thisWeek}</span>
-            {plannedCount ? ` of ${plannedCount}` : ''} workouts
+            <span className="num text-ink">{thisWeek}</span> {thisWeek === 1 ? 'workout' : 'workouts'}
           </span>
         </div>
         <ol className="grid grid-cols-7 gap-1.5">
@@ -98,8 +100,8 @@ export default function Home() {
               <span className={`text-[12px] ${d.isToday ? 'text-ink' : 'text-faint'}`}>{d.label}</span>
               <span className={`num text-[15px] ${d.isToday ? 'font-semibold' : 'text-mute'}`}>{d.day}</span>
               <span
-                aria-label={d.did ? 'trained' : d.plan ? 'planned' : 'rest'}
-                className={`size-1.5 rounded-full ${d.did ? 'bg-accent' : d.plan ? 'border border-faint' : 'bg-transparent'}`}
+                aria-label={d.did ? 'trained' : 'no workout'}
+                className={`size-1.5 rounded-full ${d.did ? 'bg-accent' : 'bg-transparent'}`}
               />
             </li>
           ))}
@@ -111,10 +113,10 @@ export default function Home() {
         {list.length === 0 ? (
           <Card className="p-5">
             <div className="text-[13px] font-medium uppercase tracking-[0.08em] text-mute">Get started</div>
-            <div className="mt-1.5 text-[20px] font-semibold tracking-tight">Set up your week</div>
-            <p className="mt-1 text-[15px] text-mute">Make a routine for the days you train, or pick a ready-made plan.</p>
+            <div className="mt-1.5 text-[20px] font-semibold tracking-tight">Set up your routines</div>
+            <p className="mt-1 text-[15px] text-mute">Make a routine or two, or pick a ready-made plan. They take turns, so you never miss a day's workout.</p>
             <div className="mt-4 flex gap-2">
-              <Button kind="primary" className="flex-1" onClick={() => nav('/plan')}>Plan my week</Button>
+              <Button kind="primary" className="flex-1" onClick={() => nav('/plan')}>Make a plan</Button>
               <Button className="flex-1" onClick={() => start()}>Log a workout</Button>
             </div>
           </Card>
@@ -123,18 +125,25 @@ export default function Home() {
         ) : (
           <Card className="p-5">
             <div className="text-[13px] font-medium uppercase tracking-[0.08em] text-mute">Today</div>
-            <div className="mt-1.5 text-[20px] font-semibold tracking-tight">{trainedToday ? 'Done for today. Nice work.' : 'Rest day'}</div>
-            {next && (
+            <div className="mt-1.5 text-[20px] font-semibold tracking-tight">Done for today. Nice work.</div>
+            {planned && (
               <p className="mt-1 text-[15px] text-mute">
-                Next up: <span className="text-ink">{next.r.name}</span> {next.d === 1 ? 'tomorrow' : `on ${new Date(now + next.d * 86400000).toLocaleDateString(undefined, { weekday: 'long' })}`}.
+                Next time: <span className="text-ink">{planned.name}</span>.
               </p>
             )}
           </Card>
         )}
         {list.length > 0 && (
-          <button onClick={() => setChoose(true)} className="mt-2 flex h-12 w-full items-center justify-center text-[15px] text-mute active:text-ink">
-            {planned && !trainedToday ? 'Do a different workout' : 'Start a workout anyway'}
-          </button>
+          <div className="mt-2 flex">
+            <button onClick={() => setChoose(true)} className="flex h-12 flex-1 items-center justify-center text-[15px] text-mute active:text-ink">
+              {planned && !trainedToday ? 'Do a different one' : 'Train again anyway'}
+            </button>
+            {planned && list.length > 1 && (
+              <button onClick={skip} className="flex h-12 flex-1 items-center justify-center text-[15px] text-mute active:text-ink">
+                Skip {planned.name}
+              </button>
+            )}
+          </div>
         )}
       </section>
 
@@ -176,6 +185,7 @@ export default function Home() {
           </button>
         </div>
       </Sheet>
+      {toast}
     </div>
   )
 }
@@ -184,12 +194,12 @@ function TodayCard({ routine, onStart }: { routine: Routine; onStart: () => void
   const { get } = useExercises()
   const load = muscleLoad(routine.items.map((i) => ({ ex: get(i.exerciseId), sets: i.sets })))
   const sets = routine.items.reduce((a, i) => a + i.sets, 0)
-  const mins = Math.round(routine.items.reduce((a, i) => a + i.sets * (i.rest + 40), 0) / 60 / 5) * 5
+  const mins = routineMinutes(routine)
   return (
     <Card className="overflow-hidden">
       <div className="flex gap-4 p-5 pb-4">
         <div className="min-w-0 flex-1">
-          <div className="text-[13px] font-medium uppercase tracking-[0.08em] text-accent">Today</div>
+          <div className="text-[13px] font-medium uppercase tracking-[0.08em] text-accent">Up next</div>
           <div className="mt-1.5 text-[26px] font-semibold leading-tight tracking-tight">{routine.name}</div>
           <div className="mt-1 text-[14px] text-mute">
             {routine.items.length} exercises · {sets} sets{mins ? ` · about ${mins} min` : ''}
@@ -197,7 +207,7 @@ function TodayCard({ routine, onStart }: { routine: Routine; onStart: () => void
           <ul className="mt-3 space-y-1 text-[14px] text-ink/85">
             {routine.items.slice(0, 4).map((it, i) => (
               <li key={i} className="truncate">
-                <span className="num text-mute">{it.sets}×{it.reps}</span>&nbsp; {get(it.exerciseId).name}
+                <span className="num text-mute">{it.sets}×{it.mode === 'time' ? `${it.reps}s` : it.mode === 'cardio' ? `${it.reps}min` : it.reps}</span>&nbsp; {get(it.exerciseId).name}
               </li>
             ))}
             {routine.items.length > 4 && <li className="text-mute">+{routine.items.length - 4} more</li>}

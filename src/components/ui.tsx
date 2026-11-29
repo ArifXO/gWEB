@@ -153,7 +153,7 @@ export function Sheet({ open, onClose, title, children, full }: { open: boolean;
 /**
  * A number you can type into or nudge with − / +. Keeps a text draft while typing so "62." isn't lost.
  */
-export function NumberField({ value, onChange, step, min = 0, label, dim, compact }: { value: number; onChange: (v: number) => void; step: number; min?: number; label: string; dim?: boolean; compact?: boolean }) {
+export function NumberField({ value, onChange, step, min = 0, label, dim, compact, tight }: { value: number; onChange: (v: number) => void; step: number; min?: number; label: string; dim?: boolean; compact?: boolean; tight?: boolean }) {
   const [draft, setDraft] = useState<string | null>(null)
   const ref = useRef<HTMLInputElement>(null)
   const shown = draft ?? (value ? fmt(value) : '')
@@ -169,7 +169,7 @@ export function NumberField({ value, onChange, step, min = 0, label, dim, compac
       i.classList.add('bump')
     }
   }
-  const btn = compact ? 'w-8' : 'w-9'
+  const btn = tight ? 'w-6' : compact ? 'w-8' : 'w-9'
   return (
     <div className={`flex h-12 items-stretch overflow-hidden rounded-xl bg-raised ${dim ? 'opacity-60' : ''}`}>
       <button type="button" aria-label={`Less ${label}`} className={`${btn} grid shrink-0 place-items-center text-mute active:bg-line`} onClick={() => nudge(-step)}>
@@ -223,18 +223,26 @@ export function Empty({ title, children }: { title: string; children?: ReactNode
   )
 }
 
-/** A short message at the bottom of the screen, e.g. "Saved". */
+/** A short message at the bottom of the screen, e.g. "Saved". Pass an action for an Undo-style button. */
 export function useToast() {
-  const [msg, setMsg] = useState<string | null>(null)
+  const [t, setT] = useState<{ msg: string; action?: { label: string; run: () => void }; n: number } | null>(null)
   useEffect(() => {
-    if (!msg) return
-    const t = setTimeout(() => setMsg(null), 2200)
-    return () => clearTimeout(t)
-  }, [msg])
-  const node = msg ? (
-    <div className="pointer-events-none fixed inset-x-0 bottom-24 z-[60] flex justify-center px-4">
-      <div className="pop-in rounded-full border border-line bg-raised px-4 py-2 text-[14px] shadow-lg">{msg}</div>
+    if (!t) return
+    const h = setTimeout(() => setT(null), t.action ? 5000 : 2200)
+    return () => clearTimeout(h)
+  }, [t])
+  const show = (msg: string | null, action?: { label: string; run: () => void }) => setT(msg ? { msg, action, n: Date.now() } : null)
+  const node = t ? (
+    <div key={t.n} className="pointer-events-none fixed inset-x-0 bottom-24 z-[60] flex justify-center px-4">
+      <div className="pop-in pointer-events-auto flex items-center gap-3 rounded-full border border-line bg-raised py-2 pl-4 pr-2 text-[14px] shadow-lg">
+        <span className={t.action ? '' : 'pr-2'}>{t.msg}</span>
+        {t.action && (
+          <button className="h-8 rounded-full px-3 font-semibold text-accent active:bg-line" onClick={() => (t.action!.run(), setT(null))}>
+            {t.action.label}
+          </button>
+        )}
+      </div>
     </div>
   ) : null
-  return [node, setMsg] as const
+  return [node, show] as const
 }

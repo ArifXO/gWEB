@@ -1,4 +1,6 @@
 import { useEffect } from 'react'
+import { restOver, watchRestForNotifications } from './lib/alerts'
+import { useRest } from './lib/rest'
 import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { IHistory, IHome, IPlan, IProgress } from './components/icons'
 import { useSession } from './lib/auth'
@@ -12,6 +14,7 @@ import { Plan, RoutineEdit } from './views/Plan'
 import Progress from './views/Progress'
 import Settings from './views/Settings'
 import Workout from './views/Workout'
+import { ShareImport } from './views/Share'
 
 export default function App() {
   const session = useSession()
@@ -19,6 +22,7 @@ export default function App() {
   const signedIn = !!session
 
   useEffect(() => (signedIn ? startAutoSync() : undefined), [signedIn])
+  useRestWatcher()
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [loc.pathname])
@@ -27,7 +31,7 @@ export default function App() {
   if (supabase && !session) return <Auth />
 
   const inWorkout = loc.pathname === '/workout'
-  const hideTabs = inWorkout || /^\/plan\/.+/.test(loc.pathname) || loc.pathname === '/settings'
+  const hideTabs = inWorkout || /^\/plan\/.+/.test(loc.pathname) || loc.pathname === '/settings' || loc.pathname === '/share'
 
   return (
     <div className="min-h-full">
@@ -41,6 +45,7 @@ export default function App() {
         <Route path="/history/:id" element={<WorkoutDetail />} />
         <Route path="/progress" element={<Progress />} />
         <Route path="/settings" element={<Settings session={session} />} />
+        <Route path="/share" element={<ShareImport />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       </div>
@@ -80,4 +85,22 @@ function TabBar() {
       </ul>
     </nav>
   )
+}
+
+/** Ends the rest timer wherever you are in the app, with the buzz, tone and flash. */
+function useRestWatcher() {
+  const end = useRest((s) => s.end)
+  useEffect(() => watchRestForNotifications(), [])
+  useEffect(() => {
+    if (!end) return
+    const check = () => {
+      if (Date.now() < end) return
+      // Coming back long after it ended: just clear it quietly.
+      if (Date.now() - end < 5000) restOver()
+      useRest.getState().stop()
+    }
+    check()
+    const h = setInterval(check, 250)
+    return () => clearInterval(h)
+  }, [end])
 }

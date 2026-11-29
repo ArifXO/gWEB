@@ -44,3 +44,25 @@ as $$
 $$;
 
 grant execute on function public.push_records(jsonb) to authenticated;
+
+-- Progress photos (added later). Pictures go in a private bucket; each person can only
+-- read and write files in a folder named after their own user id.
+insert into storage.buckets (id, name, public)
+values ('photos', 'photos', false)
+on conflict (id) do nothing;
+
+drop policy if exists "own photos read" on storage.objects;
+create policy "own photos read" on storage.objects for select to authenticated
+  using (bucket_id = 'photos' and (storage.foldername(name))[1] = auth.uid()::text);
+
+drop policy if exists "own photos write" on storage.objects;
+create policy "own photos write" on storage.objects for insert to authenticated
+  with check (bucket_id = 'photos' and (storage.foldername(name))[1] = auth.uid()::text);
+
+drop policy if exists "own photos update" on storage.objects;
+create policy "own photos update" on storage.objects for update to authenticated
+  using (bucket_id = 'photos' and (storage.foldername(name))[1] = auth.uid()::text);
+
+drop policy if exists "own photos delete" on storage.objects;
+create policy "own photos delete" on storage.objects for delete to authenticated
+  using (bucket_id = 'photos' and (storage.foldername(name))[1] = auth.uid()::text);

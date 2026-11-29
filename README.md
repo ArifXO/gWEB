@@ -5,11 +5,11 @@ A simple gym workout tracker that works in your phone's browser and installs on 
 ## What's in it
 
 - **Home**: this week at a glance and today's workout, with one big Start button.
-- **Plan**: routines (like "Push" or "Legs") assigned to weekdays, plus three ready-made plans to start from.
-- **Workout**: every exercise on one scrolling screen. Weight and reps are filled in from last time, and you can type or tap − / +. Tick a set to start the rest timer automatically. The app suggests adding weight when you hit every rep last time and flags new bests.
-- **History**: past workouts that you can open, edit, re-date or delete.
-- **Progress**: a body map of what you trained this week, weight lifted per week, and your best set plus a chart for each lift.
-- **Settings**: kg or lb, default rest time, sync status, and backup export or import.
+- **Plan**: routines (like "Push" or "Legs") that take turns: after you finish one, the next is up, whatever day it is. Skip one or pick which comes next, reorder them, share your plan with a friend as a link, and start from three ready-made plans. Each exercise can have warm-up sets, a backup for when the machine is taken, left/right counting, and supersets.
+- **Workout**: every exercise on one scrolling screen. Weight and reps are filled in from last time, and you can type or tap − / +. Tick a set to start the rest timer automatically (with a sound, a screen flash and an optional notification when it ends). Supersets, warm-up sets (they don't count toward bests), timed holds with a countdown, cardio by minutes and distance, and left/right reps. Swipe a set left to delete it (with Undo) or right to copy it. The screen stays on. The app suggests adding weight when you hit every rep last time and flags new bests.
+- **History**: past workouts that you can open, edit, re-date, delete or save as a routine.
+- **Progress**: a body map of what you trained this week or haven't trained lately, weight lifted per week, a year of training days, your streak, body weight against a goal, progress photos with a before/after slider, and your best set plus a chart for each lift.
+- **Settings**: kg or lb, default rest time, rest alerts, sync status, backup export or import, import from Strong or Hevy, and export to a spreadsheet.
 - **Exercise library**: 840+ exercises. Each one has an animated figure showing the movement, the muscles it works, written steps, and your own history with it. You can swap an exercise mid-workout, for example when a machine is taken.
 - **Body weight** log with a trend line, a **training calendar**, and **Do this workout again** from History.
 - **Sign in with Google** or email.
@@ -44,6 +44,8 @@ In Supabase, go to **Authentication → URL Configuration**:
 - under **Redirect URLs**, add `https://<your-vercel-link>/**`
 
 This makes the "confirm your email" and "reset password" links open your app.
+
+Progress photos are stored in a private Supabase Storage bucket called `photos`, which `schema.sql` creates. If you set up the database before photos existed, run `schema.sql` again (it's safe to re-run).
 
 For **Sign in with Google**, turn on the Google provider in **Authentication → Sign In / Providers → Google** and paste in a Client ID and secret from Google Cloud (APIs & Services → Credentials → OAuth client ID, type "Web application", with the authorized redirect URI that Supabase shows on that page).
 
