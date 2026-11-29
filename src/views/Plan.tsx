@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { BodyMap } from '../components/BodyMap'
 import { ExercisePicker } from '../components/ExercisePicker'
+import { ExerciseInfo } from '../components/ExerciseInfo'
+import { ExerciseAnim } from '../components/anim/ExerciseAnim'
 import { IChevronRight, IDown, IPlus, ITrash, IUp } from '../components/icons'
 import { Button, Card, Header, NumberField, Sheet } from '../components/ui'
 import { useExercises } from '../lib/exercises'
@@ -106,6 +108,7 @@ export function RoutineEdit() {
   const nav = useNavigate()
   const [r, setR] = useState<Omit<Routine, 'updatedAt'>>(() => existing ?? { id: uid(), name: '', days: [], items: [] })
   const [picker, setPicker] = useState(false)
+  const [info, setInfo] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
 
   if (!isNew && (!existing || existing.deleted)) return <Header title="Routine not found" back="/plan" />
@@ -160,10 +163,15 @@ export function RoutineEdit() {
                 <li key={`${it.exerciseId}-${i}`}>
                   <Card className="p-3">
                     <div className="flex items-center gap-1">
-                      <div className="min-w-0 flex-1 pl-1">
-                        <div className="truncate text-[16px] font-medium">{ex.name}</div>
-                        <div className="text-[12px] text-mute">{ex.muscle}</div>
-                      </div>
+                      <button className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => setInfo(ex.id)} aria-label={`How to do ${ex.name}`}>
+                        <span className="shrink-0 rounded-xl bg-raised/70">
+                          <ExerciseAnim ex={ex} size={48} />
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block truncate text-[16px] font-medium">{ex.name}</span>
+                          <span className="block text-[12px] text-mute">{ex.muscle} · <span className="text-ink/70 underline decoration-line underline-offset-2">How to</span></span>
+                        </span>
+                      </button>
                       <button aria-label="Move up" disabled={i === 0} onClick={() => move(i, -1)} className="grid size-10 place-items-center rounded-full text-mute disabled:opacity-25"><IUp size={18} /></button>
                       <button aria-label="Move down" disabled={i === r.items.length - 1} onClick={() => move(i, 1)} className="grid size-10 place-items-center rounded-full text-mute disabled:opacity-25"><IDown size={18} /></button>
                       <button aria-label={`Remove ${ex.name}`} onClick={() => setR({ ...r, items: r.items.filter((_, j) => j !== i) })} className="grid size-10 place-items-center rounded-full text-mute"><ITrash size={18} /></button>
@@ -178,6 +186,7 @@ export function RoutineEdit() {
               )
             })}
           </ol>
+          <ExerciseInfo id={info} onClose={() => setInfo(null)} />
           <Button className="mt-2 w-full" onClick={() => setPicker(true)}>
             <IPlus size={18} /> Add exercises
           </Button>
