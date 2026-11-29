@@ -3,14 +3,15 @@ import { Navigate, useNavigate } from 'react-router-dom'
 import { ExerciseBlock } from '../components/ExerciseBlock'
 import { ExercisePicker } from '../components/ExercisePicker'
 import { IChevronDown, IPlus } from '../components/icons'
-import { Button, Sheet } from '../components/ui'
+import { Button, Sheet, useToast } from '../components/ui'
 import { useNow } from '../components/useNow'
 import { useExercises } from '../lib/exercises'
 import { useRest } from '../lib/rest'
-import { makeEntry } from '../lib/session'
+import { unlockAudio } from '../lib/alerts'
+import { groupRuns, makeEntry, normalizeGroups } from '../lib/session'
 import { useStore } from '../lib/store'
 import { doneSets, fmtDuration, totalSets } from '../lib/training'
-import type { Entry } from '../lib/types'
+import { uid, type Entry } from '../lib/types'
 
 export default function Workout() {
   const active = useStore((s) => s.active)
@@ -24,12 +25,14 @@ export default function Workout() {
   const [confirm, setConfirm] = useState<null | 'finish' | 'discard'>(null)
   const [naming, setNaming] = useState(false)
   const leaving = useRef(false)
+  const [toast, show] = useToast()
   useWakeLock()
 
   // While finishing, the route change can land after the workout is cleared: don't bounce to Home then.
   if (!active) return leaving.current ? null : <Navigate to="/" replace />
 
-  const update = (entries: Entry[]) => setActive({ ...active, entries })
+  const update = (entries: Entry[]) => setActive({ ...active, entries: normalizeGroups(entries) })
+  const runs = groupRuns(active.entries)
   const done = doneSets(active)
   const total = totalSets(active)
 
@@ -67,28 +70,64 @@ export default function Workout() {
         {active.entries.length === 0 && (
           <div className="px-6 py-10 text-center text-mute">Add your first exercise to get going.</div>
         )}
-        {active.entries.map((e, i) => (
-          <ExerciseBlock
-            key={`${e.exerciseId}-${i}`}
-            entry={e}
-            index={i}
-            count={active.entries.length}
-            workoutId={active.id}
-            startedAt={active.startedAt}
-            onChange={(ne) => update(active.entries.map((x, j) => (j === i ? ne : x)))}
-            onRemove={() => update(active.entries.filter((_, j) => j !== i))}
-            onMove={(d) => {
-              const a = [...active.entries]
-              ;[a[i], a[i + d]] = [a[i + d], a[i]]
-              update(a)
-            }}
-            onSwap={(id) => {
-              const n = makeEntry(get(id), { sets: e.sets.length, reps: e.targetReps ?? e.sets[0]?.r ?? 10, rest: e.rest })
-              update(active.entries.map((x, j) => (j === i ? { ...n, targetReps: e.targetReps } : x)))
-            }}
-            onSetDone={(s) => rest.start(s)}
-          />
-        ))}
+        {runs.map((run) => {
+          const block = (i: number) => {
+            const e = active.entries[i]
+            return (
+              <ExerciseBlock
+                key={`${e.exerciseId}-${i}`}
+                entry={e}
+                index={i}
+                count={active.entries.length}
+                workoutId={active.id}
+                startedAt={active.startedAt}
+                paired={run.length > 1}
+                canPair={i < active.entries.length - 1}
+                onPair={() => {
+                  const a = [...active.entries]
+                  if (run.length > 1) a[i] = { ...a[i], group: undefined }
+                  else {
+                    const g = a[i + 1].group ?? uid()
+                    a[i] = { ...a[i], group: g }
+                    a[i + 1] = { ...a[i + 1], group: g }
+                  }
+                  update(a)
+                }}
+                onChange={(ne) => update(active.entries.map((x, j) => (j === i ? ne : x)))}
+                onRemove={() => update(active.entries.filter((_, j) => j !== i))}
+                onMove={(d) => {
+                  const a = [...active.entries]
+                  ;[a[i], a[i + d]] = [a[i + d], a[i]]
+                  update(a)
+                }}
+                onSwap={(id, toBackup) => {
+                  const work = e.sets.filter((s) => !s.warm)
+                  const n = makeEntry(get(id), { sets: work.length || 3, reps: e.targetReps ?? work[0]?.r ?? 10, rest: e.rest, warmups: e.sets.length - work.length, group: e.group })
+                  // Swapping to the backup keeps the planned exercise as the way back.
+                  update(active.entries.map((x, j) => (j === i ? { ...n, targetReps: e.targetReps, backup: toBackup ? e.exerciseId : e.backup } : x)))
+                }}
+                onSetDone={(secs) => {
+                  unlockAudio()
+                  const pos = run.indexOf(i)
+                  if (run.length > 1 && pos < run.length - 1) {
+                    // In a superset you go straight to the next exercise and rest after the last one.
+                    rest.stop()
+                    show(`Now: ${get(active.entries[run[pos + 1]].exerciseId).name}`)
+                  } else rest.start(secs)
+                }}
+              />
+            )
+          }
+          if (run.length === 1) return block(run[0])
+          return (
+            <div key={`g-${run[0]}`} className="overflow-hidden rounded-2xl border border-accent/35 bg-surface">
+              <div className="flex items-center gap-2 border-b border-line/60 bg-accent/[0.06] px-4 py-2 text-[12px] font-medium text-accent">
+                Superset · do one set of each, then rest
+              </div>
+              <div className="divide-y divide-line/60">{run.map(block)}</div>
+            </div>
+          )
+        })}
         <Button className="mt-1 w-full" onClick={() => setPicker(true)}>
           <IPlus size={18} /> Add exercise
         </Button>
@@ -98,6 +137,7 @@ export default function Workout() {
       </main>
 
       <RestBar />
+      {toast}
 
       <ExercisePicker open={picker} onClose={() => setPicker(false)} onPick={(ids) => update([...active.entries, ...ids.map((id) => makeEntry(get(id)))])} />
 
@@ -142,16 +182,6 @@ function RestBar() {
   const { end, total, add, stop } = useRest()
   const now = useNow(250, !!end)
   const left = end ? Math.ceil((end - now) / 1000) : 0
-  const buzzed = useRef<number | null>(null)
-  useEffect(() => {
-    if (end && left <= 0) {
-      if (buzzed.current !== end) {
-        buzzed.current = end
-        navigator.vibrate?.([200, 100, 200])
-      }
-      stop()
-    }
-  }, [end, left, stop])
   if (!end || left <= 0) return null
   return (
     <div className="bar-up pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 backdrop-blur">

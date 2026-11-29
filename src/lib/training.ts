@@ -1,4 +1,20 @@
-import type { Entry, SetLog, Workout } from './types'
+import type { Exercise } from './catalogue'
+import type { Entry, Mode, SetLog, Workout } from './types'
+
+/** How an exercise is logged when nothing says otherwise. */
+export function modeFor(ex: Exercise): Mode {
+  if (ex.muscle === 'Cardio' || ex.pattern === 'run') return 'cardio'
+  if (ex.pattern === 'plank' || /\b(plank|hold|hang|wall sit|hollow|l-sit|carry|farmer)/i.test(ex.name)) return 'time'
+  return 'reps'
+}
+
+/** Single-arm and single-leg work, where left and right are worth counting separately. */
+export const sidesFor = (ex: Exercise) => /single|one[- ]arm|one[- ]leg|unilateral|lunge|split squat|step[- ]?up|pistol|bulgarian|kickback|concentration/i.test(ex.name)
+
+/** A set that counts: ticked and not a warm-up. */
+export const isWork = (s: SetLog) => s.done && !s.warm
+/** Total reps of a set, both sides together. */
+export const repsOf = (s: SetLog) => s.r + (s.l ?? 0)
 
 /** Estimated one-rep max (Epley). */
 export function e1rm(w: number, r: number): number {
@@ -9,10 +25,11 @@ export function e1rm(w: number, r: number): number {
 
 export const round = (n: number, step = 0.5) => Math.round(n / step) * step
 
-export const setVolume = (s: SetLog) => (s.done ? s.w * s.r : 0)
+export const setVolume = (s: SetLog) => (isWork(s) ? s.w * repsOf(s) : 0)
 export const entryVolume = (e: Entry) => e.sets.reduce((a, s) => a + setVolume(s), 0)
 export const workoutVolume = (w: Workout) => w.entries.reduce((a, e) => a + entryVolume(e), 0)
 export const doneSets = (w: Workout) => w.entries.reduce((a, e) => a + e.sets.filter((s) => s.done).length, 0)
+export const workSets = (w: Workout) => w.entries.reduce((a, e) => a + e.sets.filter(isWork).length, 0)
 export const totalSets = (w: Workout) => w.entries.reduce((a, e) => a + e.sets.length, 0)
 
 /** Finished, non-deleted workouts, newest first. */
@@ -27,7 +44,7 @@ export function lastPerformance(history: Workout[], exerciseId: string, before =
   for (const w of history) {
     if (w.id === excludeId || w.startedAt >= before) continue
     const e = w.entries.find((x) => x.exerciseId === exerciseId)
-    const sets = e?.sets.filter((s) => s.done) ?? []
+    const sets = e?.sets.filter(isWork) ?? []
     if (sets.length) return { sets, at: w.startedAt }
   }
   return null
@@ -46,7 +63,7 @@ export function bests(history: Workout[], exerciseId: string, excludeId?: string
     for (const e of w.entries) {
       if (e.exerciseId !== exerciseId) continue
       for (const s of e.sets) {
-        if (!s.done) continue
+        if (!isWork(s)) continue
         b.e1rm = Math.max(b.e1rm, e1rm(s.w, s.r))
         b.weight = Math.max(b.weight, s.w)
         b.volume = Math.max(b.volume, s.w * s.r)
@@ -58,7 +75,7 @@ export function bests(history: Workout[], exerciseId: string, excludeId?: string
 
 /** Which records a set beats. Empty when there's no history to compare against. */
 export function prsFor(s: SetLog, prev: Bests): string[] {
-  if (!s.done || s.w <= 0 || s.r <= 0) return []
+  if (!isWork(s) || s.w <= 0 || s.r <= 0) return []
   if (prev.e1rm === 0 && prev.weight === 0) return []
   const out: string[] = []
   if (s.w > prev.weight) out.push('Heaviest')
@@ -122,7 +139,7 @@ export function e1rmSeries(history: Workout[], exerciseId: string): { at: number
   const out: { at: number; value: number }[] = []
   for (const w of history) {
     let best = 0
-    for (const e of w.entries) if (e.exerciseId === exerciseId) for (const s of e.sets) if (s.done) best = Math.max(best, e1rm(s.w, s.r))
+    for (const e of w.entries) if (e.exerciseId === exerciseId) for (const s of e.sets) if (isWork(s)) best = Math.max(best, e1rm(s.w, s.r))
     if (best > 0) out.push({ at: w.startedAt, value: best })
   }
   return out.sort((a, b) => a.at - b.at)

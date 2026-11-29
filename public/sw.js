@@ -17,3 +17,11 @@ self.addEventListener('fetch', (e) => {
     return res
   })))
 })
+// Tapping the "rest is over" notification brings the app back.
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close()
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+    const c = list.find((x) => 'focus' in x)
+    return c ? c.focus() : self.clients.openWindow('/workout')
+  }))
+})

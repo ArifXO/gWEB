@@ -3,6 +3,7 @@ import { useExercises } from '../lib/exercises'
 import { useStore } from '../lib/store'
 import { e1rm, finished, fmtNum } from '../lib/training'
 import { relDay } from '../lib/dates'
+import type { SetLog } from '../lib/types'
 import { BodyMap } from './BodyMap'
 import { summarize } from './ExerciseBlock'
 import { ExerciseAnim } from './anim/ExerciseAnim'
@@ -39,11 +40,20 @@ function Body({ id }: { id: string }) {
   const sessions = useMemo(
     () =>
       finished(workouts)
-        .map((w) => ({ at: w.startedAt, sets: w.entries.filter((e) => e.exerciseId === id).flatMap((e) => e.sets) }))
+        .map((w) => ({ at: w.startedAt, sets: w.entries.filter((e) => e.exerciseId === id).flatMap((e) => e.sets).filter((s) => !s.warm) }))
         .filter((s) => s.sets.length),
     [workouts, id],
   )
-  const best = sessions.flatMap((s) => s.sets).reduce<null | { w: number; r: number; done: boolean }>((b, s) => (!b || e1rm(s.w, s.r) > e1rm(b.w, b.r) ? s : b), null)
+  // Holds and cardio are measured by time (or distance), everything else by weight.
+  const s0 = sessions[0]?.sets[0]
+  const kind = s0?.d !== undefined ? 'cardio' : s0?.t !== undefined && !s0.r ? 'time' : 'reps'
+  const score = (x: SetLog) => (kind === 'cardio' ? (x.d || (x.t ?? 0) / 60) : kind === 'time' ? x.t ?? 0 : e1rm(x.w, x.r))
+  const best = sessions.flatMap((s) => s.sets).reduce<null | SetLog>((b, s) => (!b || score(s) > score(b) ? s : b), null)
+  const chart = sessions
+    .map((s) => ({ at: s.at, v: kind === 'reps' ? Math.max(...s.sets.map((x) => x.w)) : Math.max(...s.sets.map(score)) }))
+    .reverse()
+  const chartUnit = kind === 'time' ? 's' : kind === 'cardio' ? (s0?.d ? (unit === 'lb' ? 'mi' : 'km') : 'min') : unit
+  const chartLabel = kind === 'time' ? 'Longest hold per session' : kind === 'cardio' ? (s0?.d ? 'Farthest per session' : 'Longest per session') : undefined
   const load = { [ex.muscle]: 2, ...Object.fromEntries((ex.secondary ?? []).map((m) => [m, 0.8])) }
 
   return (
@@ -74,7 +84,7 @@ function Body({ id }: { id: string }) {
               <div className="text-[12px] text-mute">Times done</div>
             </div>
           </div>
-          {sessions.length > 1 && <LineChart points={sessions.map((s) => ({ at: s.at, v: Math.max(...s.sets.map((x) => x.w)) })).reverse()} unit={unit} />}
+          {sessions.length > 1 && <LineChart points={chart} unit={chartUnit} label={chartLabel} />}
           <ul className="mt-2">
             {sessions.slice(0, 6).map((s) => (
               <li key={s.at} className="flex justify-between gap-3 border-b border-line/50 py-2.5 text-[14px]">
@@ -107,9 +117,10 @@ function Body({ id }: { id: string }) {
   )
 }
 
-export function LineChart({ points, unit, label = 'Heaviest weight per session' }: { points: { at: number; v: number }[]; unit: string; label?: string }) {
+export function LineChart({ points, unit, label = 'Heaviest weight per session', goal }: { points: { at: number; v: number }[]; unit: string; label?: string; goal?: number }) {
   const W = 320, H = 130, P = 8
-  const min = Math.min(...points.map((p) => p.v)), max = Math.max(...points.map((p) => p.v))
+  const vals = [...points.map((p) => p.v), ...(goal ? [goal] : [])]
+  const min = Math.min(...vals), max = Math.max(...vals)
   const span = max - min || 1
   const x = (i: number) => P + (i / Math.max(1, points.length - 1)) * (W - 2 * P)
   const y = (v: number) => H - P - ((v - min) / span) * (H - 2 * P - 16)
@@ -124,6 +135,12 @@ export function LineChart({ points, unit, label = 'Heaviest weight per session' 
         {[0, 0.5, 1].map((f) => <line key={f} x1={P} x2={W - P} y1={y(min + f * span)} y2={y(min + f * span)} stroke="var(--color-line)" strokeWidth="1" />)}
         <text x={W - P} y={y(max) - 4} textAnchor="end" fontSize="10" fill="var(--color-faint)">{fmtNum(max)}</text>
         <text x={W - P} y={y(min) - 4} textAnchor="end" fontSize="10" fill="var(--color-faint)">{fmtNum(min)}</text>
+        {goal ? (
+          <g>
+            <line x1={P} x2={W - P} y1={y(goal)} y2={y(goal)} stroke="var(--color-good)" strokeWidth="1.5" strokeDasharray="4 4" />
+            <text x={P} y={y(goal) - 4} fontSize="10" fill="var(--color-good)">Goal {fmtNum(goal)}</text>
+          </g>
+        ) : null}
         <path d={d} fill="none" stroke="var(--color-accent)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
         {points.map((p, i) => <circle key={i} cx={x(i)} cy={y(p.v)} r="3" fill="var(--color-bg)" stroke="var(--color-accent)" strokeWidth="2" />)}
       </svg>

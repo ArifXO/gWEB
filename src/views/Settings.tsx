@@ -1,5 +1,10 @@
 import { useRef, useState } from 'react'
-import { Button, Card, Header, NumberField, useToast } from '../components/ui'
+import { Button, Card, Header, NumberField, Sheet, useToast } from '../components/ui'
+import { Toggle } from '../components/ExerciseBlock'
+import { askNotify, beep, flash, notifySupported, unlockAudio } from '../lib/alerts'
+import { download, exportCSV, importCSV, type ImportResult } from '../lib/csv'
+import { useExercises } from '../lib/exercises'
+import { finished } from '../lib/training'
 import { signOut } from '../lib/auth'
 import { downloadBackup, importFile } from '../lib/backup'
 import { useStore } from '../lib/store'
@@ -15,6 +20,9 @@ export default function Settings({ session }: { session: Session | null }) {
   const file = useRef<HTMLInputElement>(null)
   const [toast, show] = useToast()
   const [busy, setBusy] = useState(false)
+  const csvFile = useRef<HTMLInputElement>(null)
+  const [preview, setPreview] = useState<ImportResult | null>(null)
+  const { all, get } = useExercises()
 
   const status =
     sync.status === 'local' ? 'Saved on this device only'
@@ -62,12 +70,61 @@ export default function Settings({ session }: { session: Session | null }) {
           </div>
         </Section>
 
+        <Section title="When rest is over">
+          <Card className="px-4">
+            <Toggle label="Play a sound" on={settings.restSound !== false} onChange={(on) => { set({ restSound: on }); if (on) { unlockAudio(); beep() } }} />
+            <Toggle label="Flash the screen" hint="Easier to notice in a loud gym." on={settings.restFlash !== false} onChange={(on) => { set({ restFlash: on }); if (on) flash() }} />
+            {notifySupported() && (
+              <Toggle
+                label="Notify me when the app is in the background"
+                hint="Your phone may only show this when gWEB is added to the home screen."
+                on={!!settings.restNotify}
+                onChange={async (on) => {
+                  if (on && !(await askNotify())) return show('Notifications are blocked for this site')
+                  set({ restNotify: on })
+                }}
+              />
+            )}
+            <p className="py-3 text-[13px] text-mute">The phone also buzzes, where it can.</p>
+          </Card>
+        </Section>
+
+        <Section title="Move from another app">
+          <Button className="w-full" disabled={busy} onClick={() => csvFile.current?.click()}>Import from Strong or Hevy</Button>
+          <p className="mt-2 text-[13px] text-mute">
+            Export your workouts as a CSV file from the other app (Strong: Settings → Export data. Hevy: Settings → Export &amp; import data → Export workouts), then pick that file here.
+          </p>
+          <input
+            ref={csvFile}
+            type="file"
+            accept=".csv,text/csv,text/plain"
+            hidden
+            onChange={async (e) => {
+              const f = e.target.files?.[0]
+              e.target.value = ''
+              if (!f) return
+              try {
+                setPreview(importCSV(await f.text(), all, settings.unit))
+              } catch (err) {
+                show(err instanceof Error ? err.message : 'Import failed')
+              }
+            }}
+          />
+        </Section>
+
         <Section title="Backup">
           <div className="flex gap-2">
             <Button className="flex-1" onClick={downloadBackup}>Export</Button>
             <Button className="flex-1" disabled={busy} onClick={() => file.current?.click()}>Import</Button>
           </div>
           <p className="mt-2 text-[13px] text-mute">Export saves everything to one file. Import adds a file's routines and workouts to what you have.</p>
+          <Button
+            className="mt-3 w-full"
+            onClick={() => download(exportCSV(finished(useStore.getState().workouts), (id) => get(id).name, settings.unit), `gweb-workouts-${new Date().toISOString().slice(0, 10)}.csv`, 'text/csv')}
+          >
+            Export workouts as a spreadsheet
+          </Button>
+          <p className="mt-2 text-[13px] text-mute">A CSV file with one row per set. Opens in Excel, Numbers or Google Sheets.</p>
           <input
             ref={file}
             type="file"
@@ -91,6 +148,48 @@ export default function Settings({ session }: { session: Session | null }) {
         </Section>
         <p className="text-center text-[12px] text-faint">gWEB · version 0.1</p>
       </div>
+      <Sheet open={!!preview} onClose={() => setPreview(null)} title={preview ? `Import from ${preview.source === 'strong' ? 'Strong' : 'Hevy'}` : ''}>
+        {preview && (
+          <div className="flex flex-col gap-3">
+            <p className="text-[15px]">
+              Found <span className="num font-semibold">{preview.workouts.length}</span> workouts
+              {preview.workouts.length > 0 && (
+                <span className="text-mute">
+                  {' '}from {new Date(Math.min(...preview.workouts.map((w) => w.startedAt))).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })} to{' '}
+                  {new Date(Math.max(...preview.workouts.map((w) => w.startedAt))).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })}
+                </span>
+              )}
+              .
+            </p>
+            {preview.newExercises.length > 0 && (
+              <div className="rounded-xl bg-raised/60 p-3 text-[14px]">
+                <div className="text-mute">
+                  {preview.newExercises.length} {preview.newExercises.length === 1 ? "exercise isn't" : "exercises aren't"} in the library, so {preview.newExercises.length === 1 ? 'it' : 'they'}'ll be added as your own:
+                </div>
+                <div className="mt-1 max-h-28 overflow-y-auto">{preview.newExercises.map((e) => e.name).join(', ')}</div>
+              </div>
+            )}
+            <p className="text-[13px] text-mute">Weights are read as {settings.unit}{preview.source === 'hevy' ? ' (converted if needed)' : ''}. Importing the same file again won't make duplicates.</p>
+            <div className="mt-2 flex gap-2">
+              <Button className="flex-1" onClick={() => setPreview(null)}>Cancel</Button>
+              <Button
+                kind="primary"
+                className="flex-[2]"
+                disabled={!preview.workouts.length}
+                onClick={() => {
+                  const st = useStore.getState()
+                  for (const e of preview.newExercises) if (!st.exercises[e.id]) st.saveExercise(e)
+                  for (const w of preview.workouts) st.saveWorkout(w)
+                  show(`Imported ${preview.workouts.length} workouts`)
+                  setPreview(null)
+                }}
+              >
+                Import
+              </Button>
+            </div>
+          </div>
+        )}
+      </Sheet>
       {toast}
     </div>
   )

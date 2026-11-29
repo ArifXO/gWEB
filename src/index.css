@@ -103,3 +103,13 @@ button.w-full:not(:disabled):active, button.flex-1:not(:disabled):active, a.bloc
   *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; transition-duration: .01ms !important; }
   button:active, a[href]:active, [role="button"]:active { scale: 1 !important; }
 }
+
+/* Rest over: the screen pulses so you notice it across a loud gym. */
+@keyframes rest-flash { 0%, 40%, 80% { opacity: 0 } 20%, 60% { opacity: .55 } 100% { opacity: 0 } }
+.rest-flash { position: fixed; inset: 0; z-index: 70; pointer-events: none; background: var(--color-accent); animation: rest-flash 1.4s ease-out forwards; }
+
+/* Swiping a set: the row slides over a coloured hint underneath. */
+.swipe-row { touch-action: pan-y; }
+.swipe-row.settle { transition: transform .28s var(--ease-out); }
+@keyframes slide-in { from { opacity: 0; transform: translateY(-6px) } to { opacity: 1; transform: none } }
+.slide-in { animation: slide-in .26s var(--ease-out); }

@@ -16,17 +16,18 @@ function seed() {
   for (const r of ppl.routines) {
     const id = uid()
     ids[r.name] = id
-    s.saveRoutine({ id, ...r })
+    s.saveRoutine({ id, ...r, order: ppl.routines.indexOf(r) })
   }
   const base: Record<string, number> = { 'bench-press': 60, 'incline-dumbbell-press': 22, 'overhead-press': 40, 'lateral-raise': 8, 'rope-pushdown': 25, deadlift: 100, 'pull-up': 0, 'seated-cable-row': 50, 'face-pull': 20, 'hammer-curl': 14, 'back-squat': 80, 'romanian-deadlift': 70, 'leg-extension': 40, 'seated-leg-curl': 35, 'standing-calf-raise': 60 }
   const now = new Date()
   now.setHours(18, 0, 0, 0)
+  let n = 0
   for (let back = 27; back >= 1; back--) {
     const d = new Date(now)
     d.setDate(d.getDate() - back)
     const wd = (d.getDay() + 6) % 7
     if (wd === 6 || back % 9 === 4) continue
-    const r = ppl.routines.find((x) => x.days.includes(wd))!
+    const r = ppl.routines[n++ % ppl.routines.length]
     const step = Math.floor((27 - back) / 7)
     const t = d.getTime() + ((back * 7) % 40 - 20) * 60000
     const w: Workout = {
