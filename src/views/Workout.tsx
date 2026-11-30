@@ -7,6 +7,7 @@ import { Button, Sheet, useToast } from '../components/ui'
 import { useNow } from '../components/useNow'
 import { useExercises } from '../lib/exercises'
 import { useRest } from '../lib/rest'
+import { afterLayers, useGoBack } from '../lib/backstack'
 import { unlockAudio } from '../lib/alerts'
 import { groupRuns, makeEntry, normalizeGroups } from '../lib/session'
 import { useStore } from '../lib/store'
@@ -26,6 +27,7 @@ export default function Workout() {
   const [naming, setNaming] = useState(false)
   const leaving = useRef(false)
   const [toast, show] = useToast()
+  const goBack = useGoBack('/')
   useWakeLock()
 
   // While finishing, the route change can land after the workout is cleared: don't bounce to Home then.
@@ -40,15 +42,18 @@ export default function Workout() {
     const id = active.id
     rest.stop()
     leaving.current = true
-    nav(`/history/${id}?done=1`, { replace: true })
-    finishActive()
+    // From the "Finish workout?" popup too: drop its history entry, then swap the workout for its summary.
+    afterLayers(() => {
+      nav(`/history/${id}?done=1`, { replace: true })
+      finishActive()
+    })
   }
 
   return (
     <div className="min-h-full pb-40">
       <header className="pt-safe sticky top-0 z-20 border-b border-line/60 bg-bg/95 backdrop-blur">
         <div className="flex h-16 items-center gap-2 px-3">
-          <button aria-label="Back to app" onClick={() => nav('/')} className="grid size-11 place-items-center rounded-full text-mute active:bg-raised">
+          <button aria-label="Back to app" onClick={goBack} className="grid size-11 place-items-center rounded-full text-mute active:bg-raised">
             <IChevronDown />
           </button>
           <button className="min-w-0 flex-1 text-left" onClick={() => setNaming(true)}>
@@ -108,7 +113,11 @@ export default function Workout() {
                   const warmups = ticked.length ? 0 : e.sets.length - left.length
                   const n = makeEntry(get(id), { sets: left.length || (ticked.length ? 1 : 3), reps: e.targetReps ?? left[0]?.r ?? e.sets[0]?.r ?? 10, rest: e.rest, warmups, group: e.group })
                   // Swapping to the backup keeps the planned exercise as the way back.
-                  const swapped = { ...n, targetReps: e.targetReps, backup: toBackup ? e.exerciseId : e.backup }
+                  // Warm-ups you'd already ticked stay ticked on the new exercise.
+                  const warmDone = ticked.length ? 0 : e.sets.filter((s) => s.warm && s.done).length
+                  let k = 0
+                  const sets = n.sets.map((s) => (s.warm && k < warmDone ? (k++, { ...s, done: true }) : s))
+                  const swapped = { ...n, sets, targetReps: e.targetReps, backup: toBackup ? e.exerciseId : e.backup }
                   update(active.entries.flatMap((x, j) => (j !== i ? [x] : ticked.length ? [{ ...x, sets: ticked, backup: undefined, group: undefined }, swapped] : [swapped])))
                   if (ticked.length) show(`Kept your ${ticked.length} ticked ${ticked.length === 1 ? 'set' : 'sets'} of ${get(e.exerciseId).name}`)
                 }}
@@ -172,8 +181,9 @@ export default function Workout() {
             className="flex-1"
             onClick={() => {
               rest.stop()
-              nav('/', { replace: true })
+              leaving.current = true
               setActive(null)
+              goBack()
             }}
           >
             Discard

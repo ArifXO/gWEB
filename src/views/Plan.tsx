@@ -1,12 +1,13 @@
 import { Fragment, useMemo, useState } from 'react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { BodyMap } from '../components/BodyMap'
 import { ExercisePicker } from '../components/ExercisePicker'
 import { ExerciseInfo } from '../components/ExerciseInfo'
 import { ModePicker, Toggle } from '../components/ExerciseBlock'
 import { ExerciseAnim } from '../components/anim/ExerciseAnim'
 import { IChevronRight, IDown, IPlus, ITrash, IUp } from '../components/icons'
-import { Button, Card, Header, NumberField, Sheet, useToast } from '../components/ui'
+import { Button, Card, DiscardSheet, Header, NumberField, Sheet, useToast } from '../components/ui'
+import { useBackLayer, useGoBack } from '../lib/backstack'
 import { useExercises } from '../lib/exercises'
 import { muscleLoad } from '../lib/muscles'
 import { groupRuns, nextRoutine, normalizeGroups, rotation } from '../lib/session'
@@ -37,6 +38,7 @@ export function Plan() {
   const [params] = useSearchParams()
   const [starters, setStarters] = useState(false)
   const [reorder, setReorder] = useState(false)
+  const [link, setLink] = useState<string | null>(null)
   const [toast, show] = useToast()
   const list = useMemo(() => rotation(routines), [routines])
   const next = useMemo(() => nextRoutine(routines, finished(workouts), settings), [routines, workouts, settings])
@@ -49,8 +51,10 @@ export function Plan() {
   }
 
   const share = async () => {
-    const res = await sendLink(shareUrl(await encodePlan(planFor(list, get))), 'My workout plan')
+    const url = shareUrl(await encodePlan(planFor(list, get)))
+    const res = await sendLink(url, 'My workout plan')
     if (res === 'copied') show('Link copied. Send it to a friend.')
+    if (res === 'failed') setLink(url)
   }
 
   return (
@@ -139,6 +143,7 @@ export function Plan() {
           ))}
         </div>
       </Sheet>
+      <LinkSheet url={link} onClose={() => setLink(null)} />
       {toast}
     </div>
   )
@@ -154,13 +159,23 @@ export function RoutineEdit() {
   const setSettings = useStore((s) => s.setSettings)
   const defaultRest = useStore((s) => s.settings.defaultRest)
   const { get } = useExercises()
-  const nav = useNavigate()
-  const [r, setR] = useState<Omit<Routine, 'updatedAt'>>(() => existing ?? { id: uid(), name: '', items: [], order: rotation(routines).length })
+  const draft = (useLocation().state as { draft?: Omit<Routine, 'updatedAt'> } | null)?.draft
+  const [start] = useState<Omit<Routine, 'updatedAt'>>(() => existing ?? ((isNew && draft) || { id: uid(), name: '', items: [], order: rotation(routines).length }))
+  const [r, setR] = useState(start)
+  const goBack = useGoBack('/plan')
+  const [leaving, setLeaving] = useState(false)
+  const [askDiscard, setAskDiscard] = useState(false)
+  const dirty = JSON.stringify(r) !== JSON.stringify(start)
+  // Phone back with unsaved changes asks first instead of throwing them away.
+  useBackLayer(dirty && !leaving && !askDiscard, () => setAskDiscard(true))
+  const leave = () => (setLeaving(true), goBack())
+  const cancel = () => (dirty ? setAskDiscard(true) : leave())
   const [picker, setPicker] = useState(false)
   const [backupFor, setBackupFor] = useState<number | null>(null)
   const [more, setMore] = useState<number | null>(null)
   const [info, setInfo] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [link, setLink] = useState<string | null>(null)
   const [toast, show] = useToast()
 
   if (!isNew && (!existing || existing.deleted)) return <Header title="Routine not found" back="/plan" />
@@ -189,11 +204,13 @@ export function RoutineEdit() {
   const canSave = r.name.trim().length > 0
   const doSave = () => {
     save({ ...r, name: r.name.trim(), days: undefined })
-    nav('/plan')
+    leave()
   }
   const share = async () => {
-    const res = await sendLink(shareUrl(await encodePlan(planFor([{ ...r, updatedAt: 0 }], get))), r.name || 'Routine')
+    const url = shareUrl(await encodePlan(planFor([{ ...r, updatedAt: 0 }], get)))
+    const res = await sendLink(url, r.name || 'Routine')
     if (res === 'copied') show('Link copied. Send it to a friend.')
+    if (res === 'failed') setLink(url)
   }
   const runs = groupRuns(r.items)
   const inGroup = new Set(runs.filter((x) => x.length > 1).flat())
@@ -203,6 +220,7 @@ export function RoutineEdit() {
       <Header
         title={isNew ? 'New routine' : 'Edit routine'}
         back="/plan"
+        onBack={cancel}
         right={!isNew && r.items.length > 0 && <Button kind="ghost" className="min-h-10 px-3 text-[15px]" onClick={share}>Share</Button>}
       />
       <div className="flex flex-col gap-6 px-4 pt-2">
@@ -294,7 +312,7 @@ export function RoutineEdit() {
 
       <div className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg/95 backdrop-blur">
         <div className="mx-auto flex max-w-[560px] gap-2 px-4 py-3">
-          <Button className="flex-1" onClick={() => nav('/plan')}>Cancel</Button>
+          <Button className="flex-1" onClick={cancel}>Cancel</Button>
           <Button kind="primary" className="flex-[2]" disabled={!canSave} onClick={doSave}>Save routine</Button>
         </div>
       </div>
@@ -312,14 +330,6 @@ export function RoutineEdit() {
             }),
           ])
         }
-      />
-      <ExercisePicker
-        open={backupFor !== null}
-        multi={false}
-        title="Backup exercise"
-        initialMuscle={backupFor !== null ? get(r.items[backupFor].exerciseId).muscle : undefined}
-        onClose={() => setBackupFor(null)}
-        onPick={([x]) => backupFor !== null && setItem(backupFor, { backup: x })}
       />
 
       <Sheet open={more !== null} onClose={() => setMore(null)} title={more !== null ? get(r.items[more]?.exerciseId ?? '').name : ''}>
@@ -363,13 +373,24 @@ export function RoutineEdit() {
         })()}
       </Sheet>
 
+      {/* After the options sheet, so the list opens on top of it. */}
+      <ExercisePicker
+        open={backupFor !== null}
+        multi={false}
+        title="Backup exercise"
+        initialMuscle={backupFor !== null ? get(r.items[backupFor].exerciseId).muscle : undefined}
+        onClose={() => setBackupFor(null)}
+        onPick={([x]) => backupFor !== null && setItem(backupFor, { backup: x })}
+      />
+      <DiscardSheet open={askDiscard} onKeep={() => setAskDiscard(false)} onDiscard={() => (setAskDiscard(false), leave())} />
       <Sheet open={confirmDelete} onClose={() => setConfirmDelete(false)} title={`Delete ${r.name || 'routine'}?`}>
         <p className="text-[15px] text-mute">Past workouts stay in your history.</p>
         <div className="mt-5 flex gap-2">
           <Button className="flex-1" onClick={() => setConfirmDelete(false)}>Cancel</Button>
-          <Button kind="danger" className="flex-1" onClick={() => (remove(r.id), nav('/plan'))}>Delete</Button>
+          <Button kind="danger" className="flex-1" onClick={() => (remove(r.id), leave())}>Delete</Button>
         </div>
       </Sheet>
+      <LinkSheet url={link} onClose={() => setLink(null)} />
       {toast}
     </div>
   )
@@ -381,5 +402,16 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
       <span className="text-center text-[11px] text-faint">{label}</span>
       {children}
     </div>
+  )
+}
+
+/** Shown when the link couldn't be shared or copied: the link itself, ready to select and copy. */
+function LinkSheet({ url, onClose }: { url: string | null; onClose: () => void }) {
+  return (
+    <Sheet open={!!url} onClose={onClose} title="Copy this link">
+      <p className="mb-3 text-[14px] text-mute">Your browser didn't let the app copy it. Press and hold the link to copy it, then send it to a friend.</p>
+      <textarea readOnly value={url ?? ''} onFocus={(e) => e.currentTarget.select()} rows={4} className="w-full resize-none rounded-xl bg-raised p-3 text-[13px] text-ink outline-none" />
+      <Button kind="primary" className="mt-3 w-full" onClick={onClose}>Done</Button>
+    </Sheet>
   )
 }

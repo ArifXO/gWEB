@@ -3,7 +3,8 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ExerciseBlock, setText, sidesText, summarize } from '../components/ExerciseBlock'
 import { ExercisePicker } from '../components/ExercisePicker'
 import { IChevronRight, IPlus } from '../components/icons'
-import { Button, Card, Empty, Header, Sheet, useToast } from '../components/ui'
+import { Button, Card, DiscardSheet, Empty, Header, Sheet, useToast } from '../components/ui'
+import { useBackLayer, useGoBack } from '../lib/backstack'
 import { useExercises } from '../lib/exercises'
 import { makeEntry, normalizeGroups, rotation, routineFromWorkout } from '../lib/session'
 import { uid } from '../lib/types'
@@ -80,6 +81,12 @@ export function WorkoutDetail() {
   const [picker, setPicker] = useState(false)
   const [confirm, setConfirm] = useState(false)
   const [toast, showToast] = useToast()
+  const [askDiscard, setAskDiscard] = useState(false)
+  const goBack = useGoBack(justDone ? '/' : '/history')
+  const editDirty = !!edit && !!saved && JSON.stringify(edit) !== JSON.stringify(saved)
+  const cancelEdit = () => (editDirty ? setAskDiscard(true) : setEdit(null))
+  // While editing, phone back cancels the edit (asking first if something changed) instead of leaving.
+  useBackLayer(!!edit && !askDiscard, cancelEdit)
 
   const records = useMemo(() => {
     if (!saved) return []
@@ -103,6 +110,7 @@ export function WorkoutDetail() {
       <Header
         title={edit ? 'Edit workout' : w.name}
         back={justDone ? '/' : '/history'}
+        onBack={edit ? cancelEdit : undefined}
         sub={`${date.toLocaleDateString(DATE_LOCALE, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · ${date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`}
         right={!edit && <Button kind="ghost" className="min-h-10 px-3 text-[15px]" onClick={() => setEdit(structuredClone(saved))}>Edit</Button>}
       />
@@ -169,7 +177,7 @@ export function WorkoutDetail() {
             <button className="mt-2 h-12 text-[14px] text-[#ff6b6b]" onClick={() => setConfirm(true)}>Delete workout</button>
             <div className="bar-up pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-line bg-bg/95 backdrop-blur">
               <div className="mx-auto flex max-w-[560px] gap-2 px-4 py-3">
-                <Button className="flex-1" onClick={() => setEdit(null)}>Cancel</Button>
+                <Button className="flex-1" onClick={cancelEdit}>Cancel</Button>
                 <Button
                   kind="primary"
                   className="flex-[2]"
@@ -213,7 +221,7 @@ export function WorkoutDetail() {
             })}
           </ul>
         )}
-        {justDone && !edit && <Button kind="primary" className="mt-2" onClick={() => nav('/')}>Done</Button>}
+        {justDone && !edit && <Button kind="primary" className="mt-2" onClick={goBack}>Done</Button>}
         {!justDone && !edit && (
           <Button
             className="mt-2"
@@ -238,9 +246,8 @@ export function WorkoutDetail() {
           <Button
             kind="ghost"
             onClick={() => {
-              const r = routineFromWorkout(saved, rotation(useStore.getState().routines).length)
-              useStore.getState().saveRoutine(r)
-              nav(`/plan/${r.id}`)
+              // Opens as a new routine: nothing is saved until you tap Save.
+              nav('/plan/new', { state: { draft: routineFromWorkout(saved, rotation(useStore.getState().routines).length) } })
             }}
           >
             Save as a routine
@@ -252,9 +259,10 @@ export function WorkoutDetail() {
         <p className="text-[15px] text-mute">This removes it from your history on every device.</p>
         <div className="mt-5 flex gap-2">
           <Button className="flex-1" onClick={() => setConfirm(false)}>Cancel</Button>
-          <Button kind="danger" className="flex-1" onClick={() => (deleteWorkout(saved.id), nav('/history', { replace: true }))}>Delete</Button>
+          <Button kind="danger" className="flex-1" onClick={() => (setEdit(null), deleteWorkout(saved.id), goBack())}>Delete</Button>
         </div>
       </Sheet>
+      <DiscardSheet open={askDiscard} onKeep={() => setAskDiscard(false)} onDiscard={() => (setAskDiscard(false), setEdit(null))} />
       {toast}
     </div>
   )

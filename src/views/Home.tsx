@@ -13,6 +13,7 @@ import { doneSets, finished, fmtBig, fmtDuration, weekStart, weekday, workoutVol
 import { useToast } from '../components/ui'
 import type { Routine } from '../lib/types'
 import { relDay, DATE_LOCALE } from '../lib/dates'
+import { useLeaveTo } from '../lib/backstack'
 
 const DAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
 
@@ -43,10 +44,11 @@ export default function Home() {
     show(`Skipped ${planned.name}. ${n.name} is up next.`, { label: 'Undo', run: () => setSettings({ nextRoutine: planned.id, nextAt: Date.now() }) })
   }
 
+  const leaveTo = useLeaveTo()
+  // Also used from the "Start a workout" popup: leaveTo drops its history entry first.
   const start = (r?: Routine) => {
-    if (active) return nav('/workout')
-    startWorkout(get, r)
-    nav('/workout')
+    if (!active) startWorkout(get, r)
+    leaveTo('/workout')
   }
 
   const week = DAYS.map((label, i) => {

@@ -17,6 +17,10 @@ export function ExercisePicker({ open, onClose, onPick, multi = true, title, ini
   const [picked, setPicked] = useState<string[]>([])
   const [creating, setCreating] = useState(false)
   const chips = useRef<HTMLDivElement>(null)
+  // Start on the muscle asked for each time it opens (it can change while the list is closed).
+  useEffect(() => {
+    if (open) setMuscle(initialMuscle ?? null)
+  }, [open, initialMuscle])
   // Show the picked muscle, even when it's far along the row (e.g. swapping a calf exercise).
   useEffect(() => {
     if (!open) return

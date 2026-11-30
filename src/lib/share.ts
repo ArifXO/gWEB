@@ -49,7 +49,7 @@ export async function decodePlan(code: string): Promise<SharedPlan> {
 export const shareUrl = (code: string) => `${location.origin}/share#${code}`
 
 /** Opens the phone's share sheet, or copies the link where there isn't one. Returns what happened. */
-export async function sendLink(url: string, title: string): Promise<'shared' | 'copied' | 'cancelled'> {
+export async function sendLink(url: string, title: string): Promise<'shared' | 'copied' | 'cancelled' | 'failed'> {
   if (navigator.share) {
     try {
       await navigator.share({ title, text: `${title}: a workout plan for gWEB`, url })
@@ -58,6 +58,11 @@ export async function sendLink(url: string, title: string): Promise<'shared' | '
       if ((e as Error)?.name === 'AbortError') return 'cancelled'
     }
   }
-  await navigator.clipboard?.writeText(url)
-  return 'copied'
+  try {
+    if (!navigator.clipboard) return 'failed'
+    await navigator.clipboard.writeText(url)
+    return 'copied'
+  } catch {
+    return 'failed'
+  }
 }
