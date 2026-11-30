@@ -8,6 +8,7 @@ import { rotation } from '../lib/session'
 import { decodePlan, type SharedPlan } from '../lib/share'
 import { useStore } from '../lib/store'
 import { uid } from '../lib/types'
+import { useGoBack } from '../lib/backstack'
 
 /** Opened from a shared link: shows the plan and adds it to yours. */
 export function ShareImport() {
@@ -15,6 +16,7 @@ export function ShareImport() {
   const [plan, setPlan] = useState<SharedPlan | null | 'bad'>(null)
   const { get } = useExercises()
   const { hash } = useLocation()
+  const goBack = useGoBack('/plan')
 
   useEffect(() => {
     const code = hash.slice(1)
@@ -70,7 +72,7 @@ export function ShareImport() {
       </div>
       <div className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg/95 backdrop-blur">
         <div className="mx-auto flex max-w-[560px] gap-2 px-4 py-3">
-          <Button className="flex-1" onClick={() => nav('/plan')}>Not now</Button>
+          <Button className="flex-1" onClick={goBack}>Not now</Button>
           <Button kind="primary" className="flex-[2]" onClick={add}>Add to my plan</Button>
         </div>
       </div>

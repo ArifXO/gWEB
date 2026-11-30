@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { IChevronLeft, IMinus, IPlus, IX } from './icons'
-import { useNavigate } from 'react-router-dom'
+import { useBackLayer, useGoBack } from '../lib/backstack'
 
-export function Header({ title, back, right, sub }: { title: ReactNode; back?: boolean | string; right?: ReactNode; sub?: ReactNode }) {
-  const nav = useNavigate()
+export function Header({ title, back, right, sub, onBack }: { title: ReactNode; back?: boolean | string; right?: ReactNode; sub?: ReactNode; onBack?: () => void }) {
+  const goBack = useGoBack(typeof back === 'string' ? back : '/')
   return (
     <header className="pt-safe sticky top-0 z-20 bg-bg/95 backdrop-blur">
       <div className="flex min-h-14 items-center gap-2 px-4 pt-2">
         {back && (
-          <button aria-label="Back" onClick={() => (typeof back === 'string' ? nav(back) : nav(-1))} className="-ml-2 grid size-10 place-items-center rounded-full text-mute active:bg-raised">
+          <button aria-label="Back" onClick={onBack ?? goBack} className="-ml-2 grid size-10 place-items-center rounded-full text-mute active:bg-raised">
             <IChevronLeft />
           </button>
         )}
@@ -68,6 +68,8 @@ export function Sheet({ open, onClose, title, children, full }: { open: boolean;
   // Children stay as they were while the sheet animates out, so it doesn't empty itself on the way down.
   const last = useRef(children)
   const lastTitle = useRef(title)
+  // Phone back closes the sheet, not the screen under it.
+  useBackLayer(open, onClose)
   if (open) {
     last.current = children
     lastTitle.current = title
@@ -246,4 +248,17 @@ export function useToast() {
     </div>
   ) : null
   return [node, show] as const
+}
+
+/** "Discard your changes?" asked before leaving something half-edited. */
+export function DiscardSheet({ open, onKeep, onDiscard, what = 'changes' }: { open: boolean; onKeep: () => void; onDiscard: () => void; what?: string }) {
+  return (
+    <Sheet open={open} onClose={onKeep} title={`Discard your ${what}?`}>
+      <p className="text-[15px] text-mute">You haven't saved them yet.</p>
+      <div className="mt-5 flex gap-2">
+        <Button className="flex-1" onClick={onKeep}>Keep editing</Button>
+        <Button kind="danger" className="flex-1" onClick={onDiscard}>Discard</Button>
+      </div>
+    </Sheet>
+  )
 }
